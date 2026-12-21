@@ -2,46 +2,47 @@
 
 **Business question:** Are late-night orders making or losing money?
 
-A reproducible analytics project for the Zippto late-night delivery challenge. The repository includes a first-pass audit and cleaning pipeline, unit-economics calculations, business-question metrics, experiment analysis, SQL examples and a Streamlit dashboard.
+A reproducible analytics project for the Zippto late-night delivery challenge. It contains a data-quality and cleaning pipeline, refund reconciliation, contribution-margin calculations, a user-level experiment workflow, SQL answers and a Streamlit dashboard.
 
 ## Current status
 
-Code scaffold committed. The analysis code has **not yet been run against the challenge ZIP in this repository**, so no result figures or business conclusions are claimed. Treat cleaning and duplicate-selection rules as first-pass assumptions that must be checked against audit outputs.
+The first implementation and a major logic revision are committed. **The revised code has not yet been executed against the challenge dataset.** No metric values or business conclusions are claimed in this repository. Treat the outputs as unverified until the local validation steps below have been completed.
 
 ## Setup
 
-1. Download the official challenge ZIP and extract its contents into data/raw/.
-2. Keep source files unchanged. Required: orders.csv, customers.csv, stores.csv, riders.csv, experiment_assignment.csv, cost_rider_by_hour.csv and cost_sheet.json.
-3. Install: python -m pip install -r requirements.txt
-4. Run: python src/pipeline.py
-5. Inspect audit_summary.csv, audit_log.csv, duplicate_order_ids.csv, unmatched_refunds.csv and store_night_costs.csv in data/processed/.
-6. Run: python src/analysis.py
-7. Launch: streamlit run dashboard/app.py
+1. Download the official challenge ZIP and extract its files into `data/raw/`.
+2. Keep source files unchanged. Required files: `orders.csv`, `customers.csv`, `stores.csv`, `riders.csv`, `experiment_assignment.csv`, `cost_rider_by_hour.csv` and `cost_sheet.json`.
+3. Create/activate a virtual environment and install: `python -m pip install -r requirements.txt`.
+4. Run: `python src/pipeline.py`.
+5. Inspect `data/processed/audit_summary.csv`, `audit_log.csv`, `duplicate_order_ids.csv`, `refund_reconciliation.csv`, `unmatched_refunds.csv` and `store_night_costs.csv`.
+6. After resolving any audit exceptions, run: `python src/analysis.py`.
+7. Launch: `streamlit run dashboard/app.py`.
 
 ## Repository map
 
-- src/pipeline.py — timestamp normalization, city aliases, duplicate handling, test exclusion, refund linking, delivered-order dataset and cost allocation.
-- src/analysis.py — 12-question answer table, city/hour contribution and first-pass experiment summaries/tests.
-- sql/business_questions.sql — independent DuckDB query examples.
-- dashboard/app.py — interactive Streamlit dashboard.
-- reports/analysis_plan.md — validation protocol, experiment checklist and CFO memo outline.
-- data/raw/ — local-only challenge inputs; not committed.
-- data/processed/ — locally generated outputs; not committed.
+- `src/pipeline.py` — timestamp normalization, city aliases, canonical order selection, test exclusion, refund reconciliation, store/rider joins, per-order cost allocation and full enabled-store-night cost calendar.
+- `src/analysis.py` — 12-question answer table, city/hour margin build-up, fully-loaded night economics and user-level experiment outcomes/effects.
+- `sql/business_questions.sql` — DuckDB query versions of the business questions and experiment summary.
+- `dashboard/app.py` — interactive Streamlit dashboard with city, hour, week and experiment filters.
+- `reports/analysis_plan.md` — audit protocol, definitions, experiment checks and CFO memo outline.
+- `data/raw/` — local-only challenge inputs; not committed.
+- `data/processed/` and `reports/generated/` — local generated outputs; not committed.
 
 ## Definitions
 
 - Night: 00:00–03:59 IST.
 - Launch: 28 September 2026, 00:00 IST.
-- Net revenue: 22% × (GMV − discount) + delivery fee.
+- Net GMV: delivered GMV plus linked negative refund GMV.
+- Net revenue: 22% × (net GMV − discount) + delivery fee, following the challenge cost sheet.
 - Contribution: net revenue − rider cost − ₹7 packaging − allocated enabled-store night cost.
-- Enabled store-night fixed cost: ₹2,300.
+- Enabled store-night fixed cost: ₹2,300 for every enabled store-night from launch, including nights with zero delivered orders.
 
-## Important validation before using results
+## Important interpretation notes
 
-- The pipeline keeps one row per order ID and prefers app records over legacy_pos records. Review every repeated ID in duplicate_order_ids.csv; confirm the chosen row and timestamp manually where records conflict.
-- Confirm refund IDs link to the intended original order. Check unmatched_refunds.csv.
-- Check store_night_costs.csv, especially zero-order nights. These fixed costs must be included in total launch economics even though they cannot be allocated to an order.
-- First-pass experiment tests are not a complete causal analysis. Add balance checks, confidence intervals and exposure/novelty review before making a decision.
+- Repeated order IDs are canonicalized by preferring non-test rows, then app over legacy POS. `duplicate_order_ids.csv` records the selected row and conflicting source values. Review this file before accepting the canonicalization.
+- Refund rows are linked by removing the `-R` suffix and matched only to retained delivered orders. Review `refund_reconciliation.csv` and `unmatched_refunds.csv`.
+- Per-order contribution allocates fixed cost across orders in an order-bearing enabled store-night. Zero-order enabled store-nights cannot be assigned to an order; their fixed cost is separately deducted in fully-loaded total night economics and city ranking.
+- Experiment outcomes use assigned customers as the denominator, retain zero-order users, and count orders after assignment. Review assignment timing and balance before making causal claims. Statistical tests are estimates, not proof of causality.
 - Do not publish raw customer-level data, secrets or credentials.
 
 ## Stack
