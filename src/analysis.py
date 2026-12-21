@@ -122,11 +122,22 @@ def main():
     # User-level intent-to-treat table: every randomized user remains in denominator.
     assignment = pd.read_csv(ROOT / "data" / "raw" / "experiment_assignment.csv")
     customers = pd.read_csv(ROOT / "data" / "raw" / "customers.csv")
-    assignment["assigned_at_utc"] = pd.to_datetime(assignment["assigned_at"], errors="coerce", utc=True)
-    night_exp = night.merge(assignment[["customer_id", "assigned_at_utc"]], on="customer_id", how="inner", validate="many_to_one")
-    night_exp["assigned_at_ist"] = night_exp["assigned_at_utc"].dt.tz_convert("Asia/Kolkata")
-    # Intent-to-treat outcomes count only orders after the user was assigned.
-    night_exp = night_exp.loc[night_exp["assigned_at_ist"].isna() | night_exp["created_at_ist"].ge(night_exp["assigned_at_ist"])]
+    # The source provides date-only assignment values (YYYY-MM-DD), not timestamps.
+    # Use a conservative date-level rule: include only orders on dates strictly
+    # after assignment_date. Same-day orders are excluded because their order
+    # relative to the unknown assignment time cannot be established.
+    assignment["assigned_date"] = pd.to_datetime(
+        assignment["assigned_at"], errors="coerce"
+    ).dt.date
+    night_exp = night.merge(
+        assignment[["customer_id", "assigned_date"]],
+        on="customer_id", how="inner", validate="many_to_one"
+    )
+    night_exp["order_date_ist"] = night_exp["created_at_ist"].dt.date
+    night_exp = night_exp.loc[
+        night_exp["assigned_date"].notna()
+        & night_exp["order_date_ist"].gt(night_exp["assigned_date"])
+    ]
     night_users = night_exp.groupby("customer_id").agg(
         night_orders=("order_id", "nunique"),
         night_gmv=("gmv", "sum"),
@@ -140,8 +151,6 @@ def main():
     exp["night_aov_user"] = exp["night_gmv"] / exp["night_orders"].replace(0, np.nan)
     exp["night_contribution_per_order_user"] = exp["night_contribution"] / exp["night_orders"].replace(0, np.nan)
     exp["signup_month"] = pd.to_datetime(exp["signup_date"], errors="coerce").dt.to_period("M").astype(str)
-    exp["assigned_at"] = pd.to_datetime(exp["assigned_at"], errors="coerce", utc=True)
-
     summary = exp.groupby("experiment_group").agg(
         assigned_users=("customer_id", "nunique"),
         night_converters=("night_converted", "sum"),
@@ -212,7 +221,7 @@ def main():
 
     # Weekly novelty/decay view. Denominator is all assigned users in each arm.
     weekly_orders = night_exp.assign(
-        week_start=night["created_at_ist"].dt.tz_localize(None).dt.to_period("W").dt.start_time
+        week_start=night_exp["created_at_ist"].dt.tz_localize(None).dt.to_period("W").dt.start_time
     ).groupby(["week_start", "customer_id"]).agg(
         night_orders=("order_id", "nunique"), night_gmv=("gmv", "sum"),
         night_contribution=("contribution_margin", "sum")
