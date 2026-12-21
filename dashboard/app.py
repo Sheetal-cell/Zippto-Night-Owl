@@ -205,7 +205,7 @@ if not DATA.exists():
             if forecast_path.exists():
                 fcx = pd.read_csv(forecast_path)
                 fcx = fcx.loc[fcx["record_type"].eq("forecast")]
-                answer = "Four-week night demand forecast:\n\n" + fcx[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]].round(0).to_markdown(index=False)
+                answer = "Four-week night demand forecast:\n\n" + fcx[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]].round(0).to_string(index=False)
                 answer += "\n\nThis is a trend-based projection, not a guarantee."
             else:
                 answer = "Forecast is not available yet. Run python src/bonus_analysis.py and publish the generated bonus files."
