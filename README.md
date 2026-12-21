@@ -2,53 +2,48 @@
 
 **Business question:** Are late-night orders making or losing money?
 
-An end-to-end analytics project investigating Zippto's midnight-to-4 AM grocery delivery launch across four cities. The analysis covers data quality, unit economics, a randomized free-delivery experiment, customer behaviour, and operational performance.
+A reproducible analytics project for the Zippto late-night delivery challenge. The repository includes a first-pass audit and cleaning pipeline, unit-economics calculations, business-question metrics, experiment analysis, SQL examples and a Streamlit dashboard.
 
-## Project status
+## Current status
 
-🚧 In progress — data audit and methodology validation.
+Code scaffold committed. The analysis code has **not yet been run against the challenge ZIP in this repository**, so no result figures or business conclusions are claimed. Treat cleaning and duplicate-selection rules as first-pass assumptions that must be checked against audit outputs.
 
-## Objectives
+## Setup
 
-- Audit and clean the 16-week order dataset, documenting every issue, affected-row count, and correction.
-- Build contribution margin from net revenue, rider cost, packaging cost, and allocated night-store cost.
-- Answer all 12 business questions with reproducible SQL/Python queries.
-- Evaluate free-delivery treatment versus control, including randomization checks, confidence intervals, significance, and week-by-week effects.
-- Publish an interactive dashboard and a one-page CFO decision memo.
-- Document where AI assisted, how outputs were verified, and an example of an incorrect AI suggestion.
+1. Download the official challenge ZIP and extract its contents into data/raw/.
+2. Keep source files unchanged. Required: orders.csv, customers.csv, stores.csv, riders.csv, experiment_assignment.csv, cost_rider_by_hour.csv and cost_sheet.json.
+3. Install: python -m pip install -r requirements.txt
+4. Run: python src/pipeline.py
+5. Inspect audit_summary.csv, audit_log.csv, duplicate_order_ids.csv, unmatched_refunds.csv and store_night_costs.csv in data/processed/.
+6. Run: python src/analysis.py
+7. Launch: streamlit run dashboard/app.py
 
-## Tech stack
+## Repository map
 
-Python · Pandas · DuckDB SQL · NumPy · SciPy/Statsmodels · Plotly · Streamlit
+- src/pipeline.py — timestamp normalization, city aliases, duplicate handling, test exclusion, refund linking, delivered-order dataset and cost allocation.
+- src/analysis.py — 12-question answer table, city/hour contribution and first-pass experiment summaries/tests.
+- sql/business_questions.sql — independent DuckDB query examples.
+- dashboard/app.py — interactive Streamlit dashboard.
+- reports/analysis_plan.md — validation protocol, experiment checklist and CFO memo outline.
+- data/raw/ — local-only challenge inputs; not committed.
+- data/processed/ — locally generated outputs; not committed.
 
-## Repository structure
+## Definitions
 
-```text
-data/                 # Raw and cleaned data (do not commit restricted/raw data)
-notebooks/            # Reproducible analysis notebooks
-sql/                  # Cleaning, business-question, and experiment queries
-src/                  # Reusable analysis code
-dashboard/            # Streamlit dashboard
-reports/              # Final report and CFO memo
-```
+- Night: 00:00–03:59 IST.
+- Launch: 28 September 2026, 00:00 IST.
+- Net revenue: 22% × (GMV − discount) + delivery fee.
+- Contribution: net revenue − rider cost − ₹7 packaging − allocated enabled-store night cost.
+- Enabled store-night fixed cost: ₹2,300.
 
-## Reproducibility
+## Important validation before using results
 
-1. Obtain the challenge dataset from the official challenge source.
-2. Keep the original files unchanged under a local `data/raw/` directory.
-3. Run the audit and cleaning workflow before calculating business metrics.
-4. Record assumptions and validate all reported figures against independent SQL/Python checks.
+- The pipeline keeps one row per order ID and prefers app records over legacy_pos records. Review every repeated ID in duplicate_order_ids.csv; confirm the chosen row and timestamp manually where records conflict.
+- Confirm refund IDs link to the intended original order. Check unmatched_refunds.csv.
+- Check store_night_costs.csv, especially zero-order nights. These fixed costs must be included in total launch economics even though they cannot be allocated to an order.
+- First-pass experiment tests are not a complete causal analysis. Add balance checks, confidence intervals and exposure/novelty review before making a decision.
+- Do not publish raw customer-level data, secrets or credentials.
 
-## Data and privacy
+## Stack
 
-The challenge dataset is not included in this repository. Do not upload raw customer-level data or credentials. Only publish derived, non-sensitive outputs permitted by the challenge rules.
-
-## Deliverables
-
-- [ ] Data-quality audit with before/after counts
-- [ ] Unit economics by hour band and city
-- [ ] 12-question answer table with queries
-- [ ] Experiment readout
-- [ ] Public interactive dashboard
-- [ ] CFO memo and final report
-- [ ] AI judgment and validation notes
+Python, Pandas, DuckDB SQL, NumPy, SciPy, Statsmodels, Plotly and Streamlit.
