@@ -1,0 +1,2 @@
+comparison,metric,night_users_mean,day_only_users_mean,absolute_difference_orders_per_customer,relative_difference_pct,welch_t_statistic,p_value,interpretation
+Night users minus Day-only users,day_orders_per_customer,3.4391168599464765,3.9683000139801483,-0.5291831540336718,-13.33526074564379,-14.441244918864939,5.980045520539999e-47,Descriptive cohort comparison; not a causal effect.

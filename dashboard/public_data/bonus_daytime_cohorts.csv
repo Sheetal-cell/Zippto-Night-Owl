@@ -1,0 +1,3 @@
+cohort,customers,customers_with_day_orders,day_ordering_rate_pct,day_orders,day_orders_per_customer,day_gmv_inr,day_gmv_per_customer_inr,day_aov_inr
+Day-only users,28612,28612,100.0,113541,3.9683000139801483,65337998.5,2283.5872535998883,575.4573105750346
+Night users,8968,7740,86.30686886708297,30842,3.4391168599464765,17725652.68,1976.5446788581623,574.7244886842617
