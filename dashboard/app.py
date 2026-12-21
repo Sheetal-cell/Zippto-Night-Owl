@@ -212,7 +212,7 @@ if not DATA.exists():
         elif any(word in q for word in ["daytime", "during the day", "day users", "day orders", "night users"]):
             if cohort_path.exists():
                 cx = pd.read_csv(cohort_path)
-                answer = "Daytime behaviour by cohort (all launch-period customers):\n\n" + cx[["cohort", "customers", "day_orders_per_customer", "day_gmv_per_customer_inr", "day_aov_inr"]].round(2).to_markdown(index=False)
+                answer = "Daytime behaviour by cohort (all launch-period customers):\n\n" + cx[["cohort", "customers", "day_orders_per_customer", "day_gmv_per_customer_inr", "day_aov_inr"]].round(2).to_string(index=False)
                 answer += "\n\nThis is observational: the cohorts are not a randomized comparison."
             else:
                 answer = "Daytime cohort results are not available yet. Run python src/bonus_analysis.py and publish the generated bonus files."
@@ -226,7 +226,7 @@ if not DATA.exists():
         elif any(word in q for word in ["experiment", "free delivery", "control", "treatment"]):
             exp = df.groupby("experiment_group", as_index=False).agg(orders=("orders", "sum"), contribution=("contribution", "sum"))
             exp["contribution_per_order"] = exp["contribution"] / exp["orders"]
-            answer = "Experiment-group aggregate outcomes in the published dataset:\n\n" + exp.round(2).to_markdown(index=False)
+            answer = "Experiment-group aggregate outcomes in the published dataset:\n\n" + exp.round(2).to_string(index=False)
             answer += "\n\nFor the user-level intent-to-treat results and balance caveats, see reports/generated/experiment_summary.csv and experiment_effects.csv in the analysis outputs."
         elif any(word in q for word in ["worst city", "losing city", "loss-making city", "most loss", "profitability by city", "city profit"]):
             cn = night_rows.groupby("city", as_index=False).agg(orders=("orders", "sum"), contribution=("contribution", "sum"))
@@ -238,7 +238,7 @@ if not DATA.exists():
                 cn["zero_order_cost"] = 0
             cn["fully_loaded_contribution_per_order"] = (cn["contribution"] - cn["zero_order_cost"]) / cn["orders"]
             cn = cn.sort_values("fully_loaded_contribution_per_order")
-            answer = "Night city economics, worst first (including zero-order store-night costs where available):\n\n" + cn.round(2).to_markdown(index=False)
+            answer = "Night city economics, worst first (including zero-order store-night costs where available):\n\n" + cn.round(2).to_string(index=False)
         elif any(word in q for word in ["night orders", "night demand", "night share"]):
             n_orders = int(night_rows["orders"].sum())
             all_orders = int(df["orders"].sum())
