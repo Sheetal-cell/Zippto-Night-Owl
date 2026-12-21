@@ -88,11 +88,11 @@ WITH assigned AS (
   FROM read_csv_auto('data/raw/experiment_assignment.csv')
 ), eligible_night AS (
   SELECT d.customer_id, d.order_id, d.gmv, d.contribution_margin,
-         CAST(d.created_at_ist AS DATE) AS order_date
+         CAST(d.created_at_ist AT TIME ZONE 'Asia/Kolkata' AS DATE) AS order_date
   FROM read_parquet('data/processed/delivered_orders.parquet') d
   JOIN assigned a USING (customer_id)
   WHERE d.since_launch AND d.is_night
-    AND TRY_CAST(d.created_at_ist AS DATE) > a.assigned_date
+    AND TRY_CAST(d.created_at_ist AT TIME ZONE 'Asia/Kolkata' AS DATE) > a.assigned_date
 ), night_user AS (
   SELECT customer_id, COUNT(DISTINCT order_id) AS night_orders,
          SUM(gmv) AS night_gmv, SUM(contribution_margin) AS night_contribution
