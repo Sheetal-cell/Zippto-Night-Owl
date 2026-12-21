@@ -122,7 +122,12 @@ def main():
     # User-level intent-to-treat table: every randomized user remains in denominator.
     assignment = pd.read_csv(ROOT / "data" / "raw" / "experiment_assignment.csv")
     customers = pd.read_csv(ROOT / "data" / "raw" / "customers.csv")
-    night_users = night.groupby("customer_id").agg(
+    assignment["assigned_at_utc"] = pd.to_datetime(assignment["assigned_at"], errors="coerce", utc=True)
+    night_exp = night.merge(assignment[["customer_id", "assigned_at_utc"]], on="customer_id", how="inner", validate="many_to_one")
+    night_exp["assigned_at_ist"] = night_exp["assigned_at_utc"].dt.tz_convert("Asia/Kolkata")
+    # Intent-to-treat outcomes count only orders after the user was assigned.
+    night_exp = night_exp.loc[night_exp["assigned_at_ist"].isna() | night_exp["created_at_ist"].ge(night_exp["assigned_at_ist"])]
+    night_users = night_exp.groupby("customer_id").agg(
         night_orders=("order_id", "nunique"),
         night_gmv=("gmv", "sum"),
         night_contribution=("contribution_margin", "sum")
@@ -201,9 +206,7 @@ def main():
     pd.DataFrame(effects).to_csv(OUT / "experiment_effects.csv", index=False)
 
     # Weekly novelty/decay view. Denominator is all assigned users in each arm.
-    since_with_week = since.copy()
-    since_with_week["week_start"] = since_with_week["created_at_ist"].dt.tz_localize(None).dt.to_period("W").dt.start_time
-    weekly_orders = night.assign(
+    weekly_orders = night_exp.assign(
         week_start=night["created_at_ist"].dt.tz_localize(None).dt.to_period("W").dt.start_time
     ).groupby(["week_start", "customer_id"]).agg(
         night_orders=("order_id", "nunique"), night_gmv=("gmv", "sum"),
