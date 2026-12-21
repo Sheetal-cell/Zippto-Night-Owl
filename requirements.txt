@@ -1,0 +1,1 @@
+pandas\nnumpy\nduckdb\nscipy\nstatsmodels\nmatplotlib\nseaborn\nplotly\nstreamlit\npyarrow\nopenpyxl\nipykernel\n
