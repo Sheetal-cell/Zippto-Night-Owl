@@ -172,9 +172,11 @@ def main():
     baseline_cols = ["pre_delivered_orders", "pre_net_gmv", "pre_night_orders", "pre_night_gmv"]
     exp[baseline_cols] = exp[baseline_cols].fillna(0.0)
 
+    # The processed delivered_orders table already carries experiment_group
+    # from the pipeline. Merge only assigned_date to avoid duplicate column names.
     same_day_excluded_by_group = (
         night.merge(
-            assignment[["customer_id", "experiment_group", "assigned_date"]],
+            assignment[["customer_id", "assigned_date"]],
             on="customer_id", how="inner", validate="many_to_one"
         )
         .assign(order_date=lambda x: x["created_at_ist"].dt.date)
