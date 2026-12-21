@@ -115,7 +115,7 @@ def main():
         }), "Absolute value of linked negative refund GMV divided by original delivered GMV."),
         ("Q10", "Duplicate order rows removed", int(pd.read_csv(PROCESSED / "audit_log.csv").query("stage == 'duplicate_order_ids'").rows_affected.iloc[0]), "Repeated order_id rows beyond the retained canonical row."),
         ("Q11", "UTC-stamped source rows", int(pd.read_csv(ROOT / "data" / "raw" / "orders.csv").created_at.astype(str).str.endswith("Z").sum()), "Raw created_at strings ending in Z."),
-        ("Q12", "Free-delivery experiment", "See experiment_summary.csv, experiment_effects.csv, experiment_balance.csv and experiment_weekly.csv", "Intent-to-treat comparison of night outcomes per assigned customer; zero-order assigned users retained.")
+        ("Q12", "Free-delivery experiment", "See experiment_summary.csv, experiment_effects.csv, experiment_balance.csv, experiment_balance_tests.csv and experiment_weekly.csv", "Intent-to-treat comparison of night outcomes per assigned customer; zero-order assigned users retained.")
     ]
     pd.DataFrame(answers, columns=["question", "metric", "answer", "definition"]).to_csv(OUT / "12_answers.csv", index=False)
 
@@ -172,10 +172,14 @@ def main():
     baseline_cols = ["pre_delivered_orders", "pre_net_gmv", "pre_night_orders", "pre_night_gmv"]
     exp[baseline_cols] = exp[baseline_cols].fillna(0.0)
 
-    same_day_night_orders = int(
-        night.merge(assignment[["customer_id", "assigned_date"]], on="customer_id", how="inner")
+    same_day_excluded_by_group = (
+        night.merge(
+            assignment[["customer_id", "experiment_group", "assigned_date"]],
+            on="customer_id", how="inner", validate="many_to_one"
+        )
         .assign(order_date=lambda x: x["created_at_ist"].dt.date)
-        .query("order_date == assigned_date").shape[0]
+        .loc[lambda x: x["order_date"].eq(x["assigned_date"])]
+        .groupby("experiment_group")["order_id"].nunique()
     )
 
     summary = exp.groupby("experiment_group").agg(
@@ -189,7 +193,9 @@ def main():
     summary["night_orders_per_assigned_user"] = summary.night_orders / summary.assigned_users
     summary["night_aov"] = summary.night_gmv / summary.night_orders.replace(0, np.nan)
     summary["night_contribution_per_assigned_user"] = summary.night_contribution / summary.assigned_users
-    summary["same_day_night_orders_excluded"] = same_day_night_orders
+    summary["same_day_night_orders_excluded"] = (
+        summary["experiment_group"].map(same_day_excluded_by_group).fillna(0).astype(int)
+    )
     summary.to_csv(OUT / "experiment_summary.csv", index=False)
 
     # Categorical and numerical balance checks, including historical outcomes.
@@ -238,16 +244,22 @@ def main():
     for field in baseline_cols:
         trv = exp.loc[exp["experiment_group"].eq("free_delivery"), field].astype(float)
         cov = exp.loc[exp["experiment_group"].eq("control"), field].astype(float)
-        test = stats.ttest_ind(trv, cov, equal_var=False)
         pooled_sd = np.sqrt((trv.var(ddof=1) + cov.var(ddof=1)) / 2)
+        if trv.nunique() == 1 and cov.nunique() == 1 and trv.iloc[0] == cov.iloc[0]:
+            test_label = "Not testable: both groups have identical constant values"
+            statistic, p_value = np.nan, np.nan
+        else:
+            test = stats.ttest_ind(trv, cov, equal_var=False)
+            test_label = "Welch t-test"
+            statistic, p_value = float(test.statistic), float(test.pvalue)
         balance_tests.append({
-            "attribute": field, "test": "Welch t-test",
+            "attribute": field, "test": test_label,
             "treatment_mean_or_share": float(trv.mean()),
             "control_mean_or_share": float(cov.mean()),
             "difference": float(trv.mean() - cov.mean()),
             "standardized_mean_difference": float((trv.mean() - cov.mean()) / pooled_sd) if pooled_sd else np.nan,
-            "statistic": float(test.statistic), "degrees_freedom": np.nan,
-            "p_value": float(test.pvalue), "cramers_v": np.nan, "n": len(exp)
+            "statistic": statistic, "degrees_freedom": np.nan,
+            "p_value": p_value, "cramers_v": np.nan, "n": len(exp)
         })
 
     pd.DataFrame(balance_rows).to_csv(OUT / "experiment_balance.csv", index=False)
