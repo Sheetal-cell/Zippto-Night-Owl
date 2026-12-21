@@ -137,6 +137,8 @@ def main():
     for col in ["night_orders", "night_gmv", "night_contribution"]:
         exp[col] = exp[col].fillna(0.0)
     exp["night_converted"] = exp["night_orders"].gt(0)
+    exp["night_aov_user"] = exp["night_gmv"] / exp["night_orders"].replace(0, np.nan)
+    exp["night_contribution_per_order_user"] = exp["night_contribution"] / exp["night_orders"].replace(0, np.nan)
     exp["signup_month"] = pd.to_datetime(exp["signup_date"], errors="coerce").dt.to_period("M").astype(str)
     exp["assigned_at"] = pd.to_datetime(exp["assigned_at"], errors="coerce", utc=True)
 
@@ -185,6 +187,9 @@ def main():
             ("night_orders_per_assigned_user", tr.night_orders, co.night_orders),
             ("night_gmv_per_assigned_user", tr.night_gmv, co.night_gmv),
             ("night_contribution_per_assigned_user", tr.night_contribution, co.night_contribution),
+            # AOV and contribution/order are conditional on a user placing >=1 night order.
+            ("night_aov_among_converters", tr.night_aov_user, co.night_aov_user),
+            ("night_contribution_per_order_among_converters", tr.night_contribution_per_order_user, co.night_contribution_per_order_user),
         ]
         for metric, tv, cv in metrics:
             test = stats.ttest_ind(tv, cv, equal_var=False, nan_policy="omit")
