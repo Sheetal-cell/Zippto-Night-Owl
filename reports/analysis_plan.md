@@ -31,13 +31,15 @@ Packaging is ₹7/order. Each enabled store incurs ₹2,300 on every night from 
 ## Experiment protocol
 
 - Customer assignment is the intent-to-treat population. Retain assigned users with zero night orders.
-- Count only night orders occurring after assignment time.
-- Review group sizes and pre-treatment balance by city and signup month.
-- Report night conversion, night orders per assigned user, AOV and contribution per assigned user.
+- The assignment source contains date-only values (YYYY-MM-DD), not exact timestamps. Exclude orders on the assignment date and count only night orders on strictly later IST calendar dates; same-day exposure order cannot be established.
+- Retain all assigned users, including zero-order users, as the intent-to-treat denominator.
+- Review allocation ratio and pre-treatment balance by city, signup month, and historical delivered/night ordering and GMV. Report chi-square tests, Welch tests, Cramer's V and standardized mean differences.
+- Report night conversion, night orders per assigned user, AOV and contribution per assigned user. Treat AOV and contribution/order among converters as conditional descriptive outcomes, not ITT effects.
 - Use user-level outcomes for inference, not individual order rows.
 - Report effect sizes, 95% confidence intervals and p-values. A non-significant result is not proof of no effect.
 - Compare weekly outcomes to assess novelty or decay.
-- Confirm the assignment timestamp timezone and that exposure timing overlaps the analysis window.
+- Assignment generation method is not documented in the available repository files. Balance tests assess observed comparability but do not prove random assignment. Until the source methodology is confirmed, describe results as intent-to-treat associations rather than causal effects.
+- The date-only assignment field prevents exact same-day exposure ordering; same-day night orders are excluded conservatively.
 
 ## Required outputs
 
