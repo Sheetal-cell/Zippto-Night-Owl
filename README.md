@@ -6,7 +6,7 @@ A reproducible analytics project for the Zippto late-night delivery challenge. I
 
 ## Current status
 
-The pipeline and analysis have been executed locally against the challenge dataset. The audit reconciles 340,249 raw order rows, 3,702 duplicate rows removed, 900 canonical test orders removed and zero unmatched refunds. Generated metrics still require independent SQL reconciliation and dashboard validation before publication.
+The pipeline and analysis have been executed locally against the challenge dataset. The audit reconciles 340,249 raw order rows, 3,702 duplicate rows removed, 900 canonical test orders removed and zero unmatched refunds. All 12 business-question outputs have been reconciled against DuckDB SQL. The Streamlit dashboard is deployed using aggregate-only public data; detailed order/customer-level analysis remains local.
 
 ## Setup
 
@@ -24,7 +24,7 @@ The pipeline and analysis have been executed locally against the challenge datas
 - `src/pipeline.py` — timestamp normalization, city aliases, canonical order selection, test exclusion, refund reconciliation, store/rider joins, per-order cost allocation and full enabled-store-night cost calendar.
 - `src/analysis.py` — 12-question answer table, city/hour margin build-up, fully-loaded night economics, pre-experiment baseline checks, formal balance tests and user-level experiment effects.
 - `sql/business_questions.sql` — DuckDB query versions of the business questions and experiment summary.
-- `src/validate_sql.py` — executes every SQL statement locally so results can be reconciled with the Python reports.
+- `src/validate_sql.py` — executes every SQL statement locally so results can be reconciled with the Python reports.\n- `src/prepare_public_dashboard.py` — exports privacy-safe aggregate files for the public Streamlit dashboard.\n- `src/bonus_analysis.py` — compares daytime ordering by night-user cohort and forecasts four weeks of night demand.
 - `dashboard/app.py` — interactive Streamlit dashboard with city, hour, week and experiment filters.
 - `reports/analysis_plan.md` — audit protocol, definitions, experiment checks and CFO memo outline.
 - `data/raw/` — local-only challenge inputs; not committed.
@@ -50,3 +50,31 @@ The pipeline and analysis have been executed locally against the challenge datas
 ## Stack
 
 Python, Pandas, DuckDB SQL, NumPy, SciPy, Statsmodels, Plotly and Streamlit.
+
+## Bonus analyses
+
+Run the bonus workflow after the cleaning pipeline and main analysis:
+
+```powershell
+python src/bonus_analysis.py
+```
+
+It produces:
+- `reports/generated/bonus_daytime_cohorts.csv` — daytime order frequency, spend and AOV for customers with at least one night order versus day-only customers. The comparison includes all launch-period customers in each cohort and is descriptive, not causal.
+- `reports/generated/bonus_daytime_cohort_test.csv` — Welch two-sample comparison of daytime orders per customer.
+- `reports/generated/bonus_night_demand_forecast.csv` — next four weekly night-order projections with 95% model-based prediction intervals.
+
+The forecast is a linear-trend baseline fitted to observed post-launch weekly night orders. It is intentionally presented as a planning estimate, not a guaranteed outcome; it does not model promotions, holidays, weather or operational changes.
+
+The public dashboard's **Ask the data** feature is a deterministic, evidence-grounded Q&A helper over published aggregate metrics. It requires no paid LLM API and does not transmit customer-level data. It supports common questions about night demand, daytime cohorts, forecast, contribution, city economics, refunds, on-time delivery and experiment groups.
+
+To refresh the public dashboard data after running the pipeline and bonus analysis:
+
+```powershell
+python src/prepare_public_dashboard.py
+git add dashboard/public_data/
+git commit -m "Refresh privacy-safe dashboard data"
+git push origin main
+```
+
+The bonus outputs in `dashboard/public_data/` are group-level summaries and weekly totals only. Never commit `data/raw/`, `data/processed/`, or customer-level exports.
