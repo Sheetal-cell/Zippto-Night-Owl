@@ -129,6 +129,130 @@ if not DATA.exists():
     detail["contribution_per_order"] = detail["contribution"] / detail["orders"].replace(0, pd.NA)
     st.dataframe(detail, use_container_width=True, hide_index=True)
     st.caption("Drill-down is aggregated. Individual orders and customer identifiers are not exposed.")
+
+    # BONUS 1: daytime behaviour of customers who also order at night.
+    cohort_path = PUBLIC / "bonus_daytime_cohorts.csv"
+    test_path = PUBLIC / "bonus_daytime_cohort_test.csv"
+    st.divider()
+    st.header("Bonus: Do night users also order during the day?")
+    if cohort_path.exists():
+        cohort = pd.read_csv(cohort_path)
+        st.plotly_chart(px.bar(
+            cohort, x="cohort", y="day_orders_per_customer",
+            title="Daytime orders per customer: night users vs day-only users",
+            labels={"day_orders_per_customer": "Day orders per customer", "cohort": "Customer cohort"}
+        ), use_container_width=True)
+        st.dataframe(cohort, use_container_width=True, hide_index=True)
+        if test_path.exists():
+            test = pd.read_csv(test_path).iloc[0]
+            st.caption(
+                f"Welch test for daytime orders/customer: difference "
+                f"{test['absolute_difference_orders_per_customer']:+.3f}; "
+                f"p-value {test['p_value']:.4g}. This is a descriptive cohort comparison, "
+                "not evidence that night ordering causes daytime ordering."
+            )
+    else:
+        st.info("Run python src/bonus_analysis.py locally and commit its bonus_daytime_cohorts.csv output.")
+
+    # BONUS 2: four-week demand forecast and model uncertainty.
+    forecast_path = PUBLIC / "bonus_night_demand_forecast.csv"
+    st.header("Bonus: Four-week night demand forecast")
+    if forecast_path.exists():
+        fc = pd.read_csv(forecast_path)
+        hist_fc = fc.loc[fc["record_type"].eq("actual")]
+        future_fc = fc.loc[fc["record_type"].eq("forecast")]
+        fig = px.line(
+            fc, x="period_start",
+            y=["actual_night_orders", "forecast_night_orders"],
+            markers=True, title="Weekly night orders: history and next four weeks",
+            labels={"period_start": "Week starting", "value": "Night delivered orders", "variable": "Series"}
+        )
+        fig.add_scatter(
+            x=future_fc["period_start"], y=future_fc["upper_95"],
+            mode="lines", line={"width": 0}, showlegend=False, name="Upper 95%"
+        )
+        fig.add_scatter(
+            x=future_fc["period_start"], y=future_fc["lower_95"],
+            mode="lines", line={"width": 0}, fill="tonexty",
+            fillcolor="rgba(100, 149, 237, 0.18)", name="95% prediction interval"
+        )
+        st.plotly_chart(fig, use_container_width=True)
+        st.dataframe(future_fc[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]],
+                     use_container_width=True, hide_index=True)
+        st.caption(
+            "Baseline forecast: linear trend fitted to weekly post-launch night orders. "
+            "Intervals are model-based 95% prediction intervals; short history, promotions, "
+            "seasonality and operational changes may make actual demand differ."
+        )
+    else:
+        st.info("Run python src/bonus_analysis.py locally and commit its bonus_night_demand_forecast.csv output.")
+
+    # BONUS 3: deterministic, evidence-grounded Ask the Data chat. No external LLM/API.
+    st.divider()
+    st.header("Bonus: Ask the data")
+    st.caption("Ask a question about night demand, daytime behaviour, profitability, refunds, delivery, experiment results or the forecast. Answers use the published aggregate evidence.")
+    if "zippto_chat" not in st.session_state:
+        st.session_state.zippto_chat = []
+    for message in st.session_state.zippto_chat:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+    question = st.chat_input("e.g. Which city loses the most money at night?")
+    if question:
+        q = question.lower()
+        answer = None
+        night_rows = df.loc[df["is_night"]]
+        if any(word in q for word in ["forecast", "next 4", "next four", "future demand"]):
+            if forecast_path.exists():
+                fcx = pd.read_csv(forecast_path)
+                fcx = fcx.loc[fcx["record_type"].eq("forecast")]
+                answer = "Four-week night demand forecast:\n\n" + fcx[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]].round(0).to_markdown(index=False)
+                answer += "\n\nThis is a trend-based projection, not a guarantee."
+            else:
+                answer = "Forecast is not available yet. Run python src/bonus_analysis.py and publish the generated bonus files."
+        elif any(word in q for word in ["daytime", "during the day", "day users", "day orders", "night users"]):
+            if cohort_path.exists():
+                cx = pd.read_csv(cohort_path)
+                answer = "Daytime behaviour by cohort (all launch-period customers):\n\n" + cx[["cohort", "customers", "day_orders_per_customer", "day_gmv_per_customer_inr", "day_aov_inr"]].round(2).to_markdown(index=False)
+                answer += "\n\nThis is observational: the cohorts are not a randomized comparison."
+            else:
+                answer = "Daytime cohort results are not available yet. Run python src/bonus_analysis.py and publish the generated bonus files."
+        elif "refund" in q:
+            rr = -float(v["refund_gmv"].sum()) / float(v["gmv"].sum()) * 100 if float(v["gmv"].sum()) else 0
+            answer = f"Refund GMV rate for the current dashboard filters: **{rr:.2f}%** (absolute linked refund GMV divided by delivered GMV)."
+        elif any(word in q for word in ["on time", "ontime", "late delivery", "delivery performance"]):
+            den = int(v["on_time_denominator"].sum())
+            pct = 100 * float(v["on_time_count"].sum()) / den if den else float("nan")
+            answer = f"On-time delivery for the current dashboard filters: **{pct:.2f}%** ({den:,} orders with known promised and delivered times)."
+        elif any(word in q for word in ["experiment", "free delivery", "control", "treatment"]):
+            exp = df.groupby("experiment_group", as_index=False).agg(orders=("orders", "sum"), contribution=("contribution", "sum"))
+            exp["contribution_per_order"] = exp["contribution"] / exp["orders"]
+            answer = "Experiment-group aggregate outcomes in the published dataset:\n\n" + exp.round(2).to_markdown(index=False)
+            answer += "\n\nFor the user-level intent-to-treat results and balance caveats, see reports/generated/experiment_summary.csv and experiment_effects.csv in the analysis outputs."
+        elif any(word in q for word in ["worst city", "losing city", "loss-making city", "most loss", "profitability by city", "city profit"]):
+            cn = night_rows.groupby("city", as_index=False).agg(orders=("orders", "sum"), contribution=("contribution", "sum"))
+            if PUBLIC_STORES.exists():
+                zn = pd.read_csv(PUBLIC_STORES)
+                zero = zn.groupby("city")["fixed_store_cost"].sum()
+                cn["zero_order_cost"] = cn["city"].map(zero).fillna(0)
+            else:
+                cn["zero_order_cost"] = 0
+            cn["fully_loaded_contribution_per_order"] = (cn["contribution"] - cn["zero_order_cost"]) / cn["orders"]
+            cn = cn.sort_values("fully_loaded_contribution_per_order")
+            answer = "Night city economics, worst first (including zero-order store-night costs where available):\n\n" + cn.round(2).to_markdown(index=False)
+        elif any(word in q for word in ["night orders", "night demand", "night share"]):
+            n_orders = int(night_rows["orders"].sum())
+            all_orders = int(df["orders"].sum())
+            answer = f"The published dataset contains **{n_orders:,} night orders** out of **{all_orders:,} delivered orders** ({100*n_orders/all_orders:.2f}%). Night is 00:00–03:59 IST."
+        elif any(word in q for word in ["margin", "contribution", "making money", "losing money", "profitable"]):
+            night_cm = night_rows["contribution"].sum() / night_rows["orders"].sum() if night_rows["orders"].sum() else float("nan")
+            day_rows = df.loc[~df["is_night"]]
+            day_cm = day_rows["contribution"].sum() / day_rows["orders"].sum() if day_rows["orders"].sum() else float("nan")
+            answer = f"Order-level contribution per delivered order: **night ₹{night_cm:.2f}** vs **day ₹{day_cm:.2f}**. The fully-loaded night result also subtracts zero-order store-night fixed costs; see the fixed-cost section and CFO memo."
+        else:
+            answer = "I can answer questions about: night demand and share; night-vs-day contribution; city profitability; refunds; on-time delivery; experiment groups; daytime behaviour of night users; and the four-week forecast. Try asking one of those directly."
+        st.session_state.zippto_chat.append({"role": "user", "content": question})
+        st.session_state.zippto_chat.append({"role": "assistant", "content": answer})
+        st.rerun()
     st.stop()
 
 # Local analyst path: retain detailed drill-down and customer-level repeat calculation.
