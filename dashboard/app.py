@@ -17,6 +17,8 @@ if not DATA.exists():
     st.stop()
 
 df = pd.read_parquet(DATA)
+# Keep the dashboard aligned to the launch-period metrics and fixed-cost window.
+df = df.loc[df["since_launch"].astype(bool)].copy()
 df["created_at_ist"] = pd.to_datetime(df["created_at_ist"])
 df["hour"] = pd.to_numeric(df["hour"], errors="coerce").astype("Int64")
 if STORE_NIGHTS.exists():
