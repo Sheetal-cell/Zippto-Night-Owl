@@ -283,14 +283,14 @@ def main():
                 "metric": metric, "treatment_mean": treatment_mean, "control_mean": control_mean,
                 "absolute_difference": treatment_mean - control_mean,
                 "relative_lift_pct": (treatment_mean / control_mean - 1) * 100 if control_mean > 0 else np.nan,
-                "ci95_low": lo, "ci95_high": hi, "p_value_welch": float(test.pvalue),
+                "ci95_low": lo, "ci95_high": hi, "p_value": float(test.pvalue),
                 "test_method": "Welch two-sample t-test"
             })
         effects.append({
             "metric": "night_conversion_rate",
             "treatment_mean": p1, "control_mean": p0, "absolute_difference": conv_diff,
             "relative_lift_pct": (p1 / p0 - 1) * 100 if p0 else np.nan,
-            "ci95_low": conv_ci[0], "ci95_high": conv_ci[1], "p_value_welch": float(p_conv),
+            "ci95_low": conv_ci[0], "ci95_high": conv_ci[1], "p_value": float(p_conv),
             "test_method": "Two-proportion score test"
         })
     pd.DataFrame(effects).to_csv(OUT / "experiment_effects.csv", index=False)
