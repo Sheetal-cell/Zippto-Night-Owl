@@ -16,13 +16,15 @@ The pipeline and analysis have been executed locally against the challenge datas
 4. Run: `python src/pipeline.py`.
 5. Inspect `data/processed/audit_summary.csv`, `audit_log.csv`, `duplicate_order_ids.csv`, `refund_reconciliation.csv`, `unmatched_refunds.csv` and `store_night_costs.csv`.
 6. After resolving any audit exceptions, run: `python src/analysis.py`.
-7. Launch: `streamlit run dashboard/app.py`.
+7. Reconcile every SQL answer: `python src/validate_sql.py`.
+8. Launch: `streamlit run dashboard/app.py`.
 
 ## Repository map
 
 - `src/pipeline.py` — timestamp normalization, city aliases, canonical order selection, test exclusion, refund reconciliation, store/rider joins, per-order cost allocation and full enabled-store-night cost calendar.
 - `src/analysis.py` — 12-question answer table, city/hour margin build-up, fully-loaded night economics, pre-experiment baseline checks, formal balance tests and user-level experiment effects.
 - `sql/business_questions.sql` — DuckDB query versions of the business questions and experiment summary.
+- `src/validate_sql.py` — executes every SQL statement locally so results can be reconciled with the Python reports.
 - `dashboard/app.py` — interactive Streamlit dashboard with city, hour, week and experiment filters.
 - `reports/analysis_plan.md` — audit protocol, definitions, experiment checks and CFO memo outline.
 - `data/raw/` — local-only challenge inputs; not committed.
