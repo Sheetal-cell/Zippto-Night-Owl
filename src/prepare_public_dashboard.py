@@ -80,6 +80,7 @@ def main():
         enabled_store_nights=("fixed_store_cost", "size"),
         zero_order_store_nights=("zero_order_night", "sum"),
         fixed_store_cost=("fixed_store_cost", "sum"),
+        zero_order_fixed_cost=("fixed_store_cost", lambda x: float(x[sn.loc[x.index, "zero_order_night"].astype(bool)].sum())),
     )
 
     OUT.mkdir(parents=True, exist_ok=True)
