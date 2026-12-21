@@ -43,7 +43,7 @@ def run_pipeline():
     delivered["week"]=((delivered.created_at_ist-LAUNCH).dt.days//7+1).clip(lower=1)
     delivered["is_night"]=delivered.hour.between(0,3)
     delivered["since_launch"]=delivered.created_at_ist>=LAUNCH
-    delivered["on_time"]=delivered.delivered_minutes<=delivered.promised_minutes
+    delivered["on_time"]=(delivered.delivered_minutes<=delivered.promised_minutes).where(delivered.delivered_minutes.notna() & delivered.promised_minutes.notna())
     delivered=delivered.merge(frames["stores"][["store_id","night_enabled"]],on="store_id",how="left",validate="many_to_one")
     delivered=delivered.merge(frames["experiment_assignment"][["customer_id","experiment_group","assigned_at"]],on="customer_id",how="left",validate="many_to_one")
     delivered=delivered.merge(frames["cost_rider_by_hour"],on="hour",how="left",validate="many_to_one")
