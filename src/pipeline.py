@@ -111,7 +111,6 @@ def run_pipeline():
     delivered_ids = set(delivered["order_id"].astype(str))
     refund_reconciliation = refund_map.rename("refund_gmv").reset_index()
     refund_reconciliation["matched_delivered_order"] = refund_reconciliation["base_order_id"].isin(delivered_ids)
-    refund_reconciliation.to_csv(OUT / "refund_reconciliation.csv", index=False) if OUT.exists() else None
 
     delivered["refund_gmv"] = delivered["order_id"].astype(str).map(refund_map).fillna(0.0)
     delivered["net_gmv"] = delivered["gmv"] + delivered["refund_gmv"]
@@ -166,9 +165,9 @@ def run_pipeline():
     unmatched.to_csv(OUT / "unmatched_refunds.csv", index=False)
 
     # Fixed store cost applies to every enabled store-night from launch, even with zero orders.
-    all_dates = delivered.loc[delivered["created_at_ist"].ge(LAUNCH), "created_at_ist"]
-    if all_dates.empty:
-        all_dates = orders.loc[orders["created_at_ist"].ge(LAUNCH), "created_at_ist"]
+    # Use every canonical non-test order date, not only delivered dates: fixed store cost
+    # continues on dates when a store has no delivered order.
+    all_dates = orders.loc[orders["created_at_ist"].ge(LAUNCH), "created_at_ist"]
     store_nights = pd.DataFrame()
     if not all_dates.empty:
         dates = pd.date_range(LAUNCH.normalize(), all_dates.max().normalize(), freq="D")
