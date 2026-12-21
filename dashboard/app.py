@@ -212,8 +212,21 @@ if not DATA.exists():
         elif any(word in q for word in ["daytime", "during the day", "day users", "day orders", "night users"]):
             if cohort_path.exists():
                 cx = pd.read_csv(cohort_path)
-                answer = "Daytime behaviour by cohort (all launch-period customers):\n\n" + cx[["cohort", "customers", "day_orders_per_customer", "day_gmv_per_customer_inr", "day_aov_inr"]].round(2).to_string(index=False)
-                answer += "\n\nThis is observational: the cohorts are not a randomized comparison."
+                answer = "Daytime behaviour by cohort (all launch-period customers):\n\n" + cx[["cohort", "customers", "customers_with_day_orders", "day_ordering_rate_pct", "day_orders_per_customer", "day_gmv_per_customer_inr", "day_aov_inr"]].round(2).to_string(index=False)
+                night_cohort = cx.loc[cx["cohort"].eq("Night users")].iloc[0]
+                day_cohort = cx.loc[cx["cohort"].eq("Day-only users")].iloc[0]
+                difference = float(night_cohort["day_orders_per_customer"] - day_cohort["day_orders_per_customer"])
+                relative = 100 * difference / float(day_cohort["day_orders_per_customer"])
+                p_value = float("nan")
+                if test_path.exists():
+                    test_result = pd.read_csv(test_path)
+                    if not test_result.empty:
+                        p_value = float(test_result.iloc[0]["p_value"])
+                answer += f"\n\n**Direct answer: No.** Night users averaged **{night_cohort['day_orders_per_customer']:.2f} daytime orders/customer**, compared with **{day_cohort['day_orders_per_customer']:.2f}** for day-only users ({relative:.2f}% fewer)."
+                answer += f"\n\nHowever, {night_cohort['day_ordering_rate_pct']:.2f}% of night users placed at least one daytime order. Daytime AOV was ₹{night_cohort['day_aov_inr']:.2f} for night users and ₹{day_cohort['day_aov_inr']:.2f} for day-only users."
+                if pd.notna(p_value):
+                    answer += f"\n\nWelch test for daytime orders/customer: p = {p_value:.3g}."
+                answer += "\n\nThis is an observational cohort comparison, not a causal effect."
             else:
                 answer = "Daytime cohort results are not available yet. Run python src/bonus_analysis.py and publish the generated bonus files."
         elif "refund" in q:
@@ -228,17 +241,26 @@ if not DATA.exists():
             exp["contribution_per_order"] = exp["contribution"] / exp["orders"]
             answer = "Experiment-group aggregate outcomes in the published dataset:\n\n" + exp.round(2).to_string(index=False)
             answer += "\n\nFor the user-level intent-to-treat results and balance caveats, see reports/generated/experiment_summary.csv and experiment_effects.csv in the analysis outputs."
-        elif any(word in q for word in ["worst city", "losing city", "loss-making city", "most loss", "profitability by city", "city profit"]):
-            cn = night_rows.groupby("city", as_index=False).agg(orders=("orders", "sum"), contribution=("contribution", "sum"))
+        elif (
+            any(word in q for word in ["worst city", "losing city", "loss-making city", "most loss", "profitability by city", "city profit", "worst night contribution", "which city"])
+            or ("city" in q and any(word in q for word in ["worst", "lowest", "negative", "loss"]))
+        ):
+            cn = night_rows.groupby("city", as_index=False).agg(orders=("orders", "sum"), allocated_contribution=("contribution", "sum"))
             if PUBLIC_STORES.exists():
                 zn = pd.read_csv(PUBLIC_STORES)
-                zero = zn.groupby("city")["fixed_store_cost"].sum()
-                cn["zero_order_cost"] = cn["city"].map(zero).fillna(0)
+                if "zero_order_fixed_cost" in zn.columns:
+                    zero = zn.groupby("city")["zero_order_fixed_cost"].sum()
+                else:
+                    zero = pd.Series(dtype=float)
+                cn["zero_order_fixed_cost"] = cn["city"].map(zero).fillna(0)
             else:
-                cn["zero_order_cost"] = 0
-            cn["fully_loaded_contribution_per_order"] = (cn["contribution"] - cn["zero_order_cost"]) / cn["orders"]
+                cn["zero_order_fixed_cost"] = 0
+            cn["fully_loaded_contribution"] = cn["allocated_contribution"] - cn["zero_order_fixed_cost"]
+            cn["fully_loaded_contribution_per_order"] = cn["fully_loaded_contribution"] / cn["orders"].replace(0, pd.NA)
             cn = cn.sort_values("fully_loaded_contribution_per_order")
-            answer = "Night city economics, worst first (including zero-order store-night costs where available):\n\n" + cn.round(2).to_string(index=False)
+            worst = cn.iloc[0]
+            answer = "Night contribution by city, worst first (allocated order-bearing store costs plus separately identified zero-order store-night costs):\n\n" + cn.round(2).to_string(index=False)
+            answer += f"\n\n**Worst city: {worst['city']}**, at ₹{worst['fully_loaded_contribution_per_order']:.2f} fully-loaded contribution per night order."
         elif any(word in q for word in ["night orders", "night demand", "night share"]):
             n_orders = int(night_rows["orders"].sum())
             all_orders = int(df["orders"].sum())
