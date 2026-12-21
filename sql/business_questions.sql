@@ -80,15 +80,23 @@ WHERE since_launch GROUP BY 1;
 -- Q10 and Q11 are audit outputs from pipeline.py.
 SELECT * FROM read_csv_auto('data/processed/audit_summary.csv');
 
--- Q12: user-level intent-to-treat night outcomes; keep assigned users with zero orders.
+-- Q12: date-only assignment is YYYY-MM-DD, not a timestamp.
+-- Conservative rule matching src/analysis.py: exclude same-day orders because
+-- the exact assignment time is unavailable; retain all assigned users as denominator.
 WITH assigned AS (
-  SELECT customer_id, experiment_group
+  SELECT customer_id, experiment_group, TRY_CAST(assigned_at AS DATE) AS assigned_date
   FROM read_csv_auto('data/raw/experiment_assignment.csv')
+), eligible_night AS (
+  SELECT d.customer_id, d.order_id, d.gmv, d.contribution_margin,
+         CAST(d.created_at_ist AS DATE) AS order_date
+  FROM read_parquet('data/processed/delivered_orders.parquet') d
+  JOIN assigned a USING (customer_id)
+  WHERE d.since_launch AND d.is_night
+    AND TRY_CAST(d.created_at_ist AS DATE) > a.assigned_date
 ), night_user AS (
   SELECT customer_id, COUNT(DISTINCT order_id) AS night_orders,
          SUM(gmv) AS night_gmv, SUM(contribution_margin) AS night_contribution
-  FROM read_parquet('data/processed/delivered_orders.parquet')
-  WHERE since_launch AND is_night
+  FROM eligible_night
   GROUP BY customer_id
 )
 SELECT a.experiment_group, COUNT(*) AS assigned_users,
