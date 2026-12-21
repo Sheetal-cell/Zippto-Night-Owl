@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Challenge data and generated outputs (keep private/local)
+data/raw/
+data/processed/
+reports/generated/
