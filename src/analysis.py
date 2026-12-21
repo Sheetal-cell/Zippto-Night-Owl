@@ -151,6 +151,33 @@ def main():
     exp["night_aov_user"] = exp["night_gmv"] / exp["night_orders"].replace(0, np.nan)
     exp["night_contribution_per_order_user"] = exp["night_contribution"] / exp["night_orders"].replace(0, np.nan)
     exp["signup_month"] = pd.to_datetime(exp["signup_date"], errors="coerce").dt.to_period("M").astype(str)
+
+    # Pre-treatment behaviour: delivered orders strictly before each user's
+    # assignment date. This checks whether the groups differed before exposure.
+    pre = d.merge(
+        assignment[["customer_id", "assigned_date"]],
+        on="customer_id", how="inner", validate="many_to_one"
+    )
+    pre = pre.loc[
+        pre["assigned_date"].notna()
+        & (pre["created_at_ist"].dt.date < pre["assigned_date"])
+    ]
+    pre_user = pre.groupby("customer_id").agg(
+        pre_delivered_orders=("order_id", "nunique"),
+        pre_net_gmv=("net_gmv", "sum"),
+        pre_night_orders=("is_night", "sum"),
+        pre_night_gmv=("gmv", lambda s: float(s[pre.loc[s.index, "is_night"].astype(bool)].sum()))
+    ).reset_index()
+    exp = exp.merge(pre_user, on="customer_id", how="left", validate="one_to_one")
+    baseline_cols = ["pre_delivered_orders", "pre_net_gmv", "pre_night_orders", "pre_night_gmv"]
+    exp[baseline_cols] = exp[baseline_cols].fillna(0.0)
+
+    same_day_night_orders = int(
+        night.merge(assignment[["customer_id", "assigned_date"]], on="customer_id", how="inner")
+        .assign(order_date=lambda x: x["created_at_ist"].dt.date)
+        .query("order_date == assigned_date").shape[0]
+    )
+
     summary = exp.groupby("experiment_group").agg(
         assigned_users=("customer_id", "nunique"),
         night_converters=("night_converted", "sum"),
@@ -162,10 +189,14 @@ def main():
     summary["night_orders_per_assigned_user"] = summary.night_orders / summary.assigned_users
     summary["night_aov"] = summary.night_gmv / summary.night_orders.replace(0, np.nan)
     summary["night_contribution_per_assigned_user"] = summary.night_contribution / summary.assigned_users
+    summary["same_day_night_orders_excluded"] = same_day_night_orders
     summary.to_csv(OUT / "experiment_summary.csv", index=False)
 
-    # Randomization checks: observed allocation and pre-treatment customer attributes.
+    # Categorical and numerical balance checks, including historical outcomes.
     balance_rows = []
+    balance_tests = []
+
+    # Descriptive category counts retained for transparent inspection.
     for field in ["city", "signup_month"]:
         tab = pd.crosstab(exp[field].fillna("Unknown"), exp["experiment_group"])
         for category, row in tab.iterrows():
@@ -176,7 +207,51 @@ def main():
                 "control_n": int(row.get("control", 0)),
                 "free_delivery_share_within_category": row.get("free_delivery", 0) / total if total else np.nan
             })
+        chi2, p_value, dof, _ = stats.chi2_contingency(tab)
+        n = int(tab.to_numpy().sum())
+        denom = n * min(tab.shape[0] - 1, tab.shape[1] - 1)
+        balance_tests.append({
+            "attribute": field, "test": "Pearson chi-square",
+            "treatment_mean_or_share": np.nan, "control_mean_or_share": np.nan,
+            "difference": np.nan, "standardized_mean_difference": np.nan,
+            "statistic": float(chi2), "degrees_freedom": int(dof),
+            "p_value": float(p_value),
+            "cramers_v": float(np.sqrt(chi2 / denom)) if denom > 0 else np.nan,
+            "n": n
+        })
+
+    # Check whether the allocation split differs from 50:50.
+    n_treat = int(exp["experiment_group"].eq("free_delivery").sum())
+    n_all = len(exp)
+    split_test = stats.binomtest(n_treat, n_all, p=0.5)
+    balance_tests.append({
+        "attribute": "allocation_ratio", "test": "Two-sided binomial test vs 50:50",
+        "treatment_mean_or_share": n_treat / n_all if n_all else np.nan,
+        "control_mean_or_share": 1 - n_treat / n_all if n_all else np.nan,
+        "difference": (n_treat / n_all - 0.5) if n_all else np.nan,
+        "standardized_mean_difference": np.nan,
+        "statistic": np.nan, "degrees_freedom": np.nan,
+        "p_value": float(split_test.pvalue), "cramers_v": np.nan, "n": n_all
+    })
+
+    # Welch tests and standardized mean differences for pre-experiment outcomes.
+    for field in baseline_cols:
+        trv = exp.loc[exp["experiment_group"].eq("free_delivery"), field].astype(float)
+        cov = exp.loc[exp["experiment_group"].eq("control"), field].astype(float)
+        test = stats.ttest_ind(trv, cov, equal_var=False)
+        pooled_sd = np.sqrt((trv.var(ddof=1) + cov.var(ddof=1)) / 2)
+        balance_tests.append({
+            "attribute": field, "test": "Welch t-test",
+            "treatment_mean_or_share": float(trv.mean()),
+            "control_mean_or_share": float(cov.mean()),
+            "difference": float(trv.mean() - cov.mean()),
+            "standardized_mean_difference": float((trv.mean() - cov.mean()) / pooled_sd) if pooled_sd else np.nan,
+            "statistic": float(test.statistic), "degrees_freedom": np.nan,
+            "p_value": float(test.pvalue), "cramers_v": np.nan, "n": len(exp)
+        })
+
     pd.DataFrame(balance_rows).to_csv(OUT / "experiment_balance.csv", index=False)
+    pd.DataFrame(balance_tests).to_csv(OUT / "experiment_balance_tests.csv", index=False)
 
     effects = []
     groups = {name: group for name, group in exp.groupby("experiment_group")}
@@ -192,7 +267,6 @@ def main():
         conv_ci = (conv_diff - 1.96 * se_conv, conv_diff + 1.96 * se_conv)
 
         metrics = [
-            ("night_conversion_rate", tr.night_converted.astype(float), co.night_converted.astype(float)),
             ("night_orders_per_assigned_user", tr.night_orders, co.night_orders),
             ("night_gmv_per_assigned_user", tr.night_gmv, co.night_gmv),
             ("night_contribution_per_assigned_user", tr.night_contribution, co.night_contribution),
@@ -208,14 +282,16 @@ def main():
             effects.append({
                 "metric": metric, "treatment_mean": treatment_mean, "control_mean": control_mean,
                 "absolute_difference": treatment_mean - control_mean,
-                "relative_lift_pct": (treatment_mean / control_mean - 1) * 100 if control_mean else np.nan,
-                "ci95_low": lo, "ci95_high": hi, "p_value_welch": float(test.pvalue)
+                "relative_lift_pct": (treatment_mean / control_mean - 1) * 100 if control_mean > 0 else np.nan,
+                "ci95_low": lo, "ci95_high": hi, "p_value_welch": float(test.pvalue),
+                "test_method": "Welch two-sample t-test"
             })
         effects.append({
-            "metric": "night_conversion_rate_score_test",
+            "metric": "night_conversion_rate",
             "treatment_mean": p1, "control_mean": p0, "absolute_difference": conv_diff,
             "relative_lift_pct": (p1 / p0 - 1) * 100 if p0 else np.nan,
-            "ci95_low": conv_ci[0], "ci95_high": conv_ci[1], "p_value_welch": float(p_conv)
+            "ci95_low": conv_ci[0], "ci95_high": conv_ci[1], "p_value_welch": float(p_conv),
+            "test_method": "Two-proportion score test"
         })
     pd.DataFrame(effects).to_csv(OUT / "experiment_effects.csv", index=False)
 
