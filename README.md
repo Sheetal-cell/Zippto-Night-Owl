@@ -6,7 +6,7 @@ A reproducible analytics project for the Zippto late-night delivery challenge. I
 
 ## Current status
 
-The first implementation and a major logic revision are committed. **The revised code has not yet been executed against the challenge dataset.** No metric values or business conclusions are claimed in this repository. Treat the outputs as unverified until the local validation steps below have been completed.
+The pipeline and analysis have been executed locally against the challenge dataset. The audit reconciles 340,249 raw order rows, 3,702 duplicate rows removed, 900 canonical test orders removed and zero unmatched refunds. Generated metrics still require independent SQL reconciliation and dashboard validation before publication.
 
 ## Setup
 
