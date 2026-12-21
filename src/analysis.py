@@ -46,8 +46,8 @@ def main():
     day = since.loc[~since["is_night"].astype(bool)].copy()
 
     # Margin build-up at city x hour level since launch, aligned to the fixed-cost period.
-    d["hour_band"] = pd.cut(
-        d["hour"], [-1, 3, 7, 11, 15, 19, 23],
+    since["hour_band"] = pd.cut(
+        since["hour"], [-1, 3, 7, 11, 15, 19, 23],
         labels=["00-03 Night", "04-07", "08-11", "12-15", "16-19", "20-23"]
     )
     margin = since.groupby(["city", "hour_band"], observed=False).agg(
