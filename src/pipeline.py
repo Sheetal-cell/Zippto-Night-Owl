@@ -188,13 +188,20 @@ def run_pipeline():
 
     raw = frames["orders"]
     raw_ts = raw["created_at"].astype(str)
+    raw_test_mask = as_bool(raw["is_test"])
+    raw_test_rows = int(raw_test_mask.sum())
+    raw_test_distinct_ids = int(raw.loc[raw_test_mask, "order_id"].nunique())
     summary = [{
         "raw_rows": len(raw),
+        "raw_test_rows": raw_test_rows,
+        "distinct_raw_test_order_ids": raw_test_distinct_ids,
+        "duplicate_raw_test_rows": raw_test_rows - raw_test_distinct_ids,
         "utc_stamped_rows": int(raw_ts.str.endswith("Z").sum()),
         "naive_timestamp_rows": int((~raw_ts.str.endswith("Z")).sum()),
         "duplicate_order_rows_removed": duplicate_rows_removed,
         "duplicate_order_ids": int(len(duplicate_audit)),
         "test_orders_removed": test_count,
+        "canonical_test_orders_removed": test_count,
         "refund_rows_after_dedup_and_test_filter": len(refunds),
         "delivered_rows_after_cleaning": len(delivered),
         "unmatched_refund_rows": len(unmatched),
