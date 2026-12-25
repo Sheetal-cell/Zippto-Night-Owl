@@ -115,11 +115,18 @@ hr {{ border-color: var(--line); }}
     kicker=("#b9d0c2" if appearance == "Dark" else "#cbd6c8"),
     subtext=("#d0ddd5" if appearance == "Dark" else "#e0e7dc"),
 ), unsafe_allow_html=True)
-px.defaults.template = chart_template
+# Put palette styling in a Plotly layout template. PxDefaults only accepts
+# Plotly Express options; layout properties belong inside the template.
+px.defaults.template = {
+    "layout": {
+        "paper_bgcolor": palette["paper"],
+        "plot_bgcolor": palette["plot"],
+        "font": {"color": palette["ink"], "family": "Arial, sans-serif"},
+        "xaxis": {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]},
+        "yaxis": {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]},
+    }
+}
 px.defaults.color_discrete_sequence = chart_colors
-px.defaults.paper_bgcolor = palette["surface"]
-px.defaults.plot_bgcolor = palette["surface"]
-px.defaults.font = {"color": palette["ink"], "family": "Arial, sans-serif"}
 
 # Cloud deployment path: no customer-level or order-level records are published.
 if not DATA.exists():
