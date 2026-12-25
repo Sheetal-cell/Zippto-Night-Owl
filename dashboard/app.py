@@ -14,9 +14,68 @@ PUBLIC_ORDERS = PUBLIC / "orders_aggregate.csv"
 PUBLIC_STORES = PUBLIC / "store_nights_aggregate.csv"
 PUBLIC_REPEAT = PUBLIC / "night_repeat_summary.csv"
 
-st.set_page_config(page_title="Zippto Night Owl", page_icon="🦉", layout="wide")
-st.title("🦉 Zippto Night Owl")
-st.caption("Are late-night orders making or losing money? | Night = 00:00-03:59 IST")
+st.set_page_config(page_title="Zippto Night Owl | Operations Review", page_icon="🌙", layout="wide")
+
+# A restrained editorial dashboard theme: warm paper, ink, olive and muted rust.
+st.markdown("""
+<style>
+:root {
+  --paper: #f5f4ef;
+  --surface: #fffefa;
+  --ink: #202923;
+  --muted: #68736b;
+  --line: #e4e5dc;
+  --olive: #526b55;
+  --rust: #a65e43;
+}
+.stApp { background: var(--paper); color: var(--ink); }
+[data-testid="stHeader"] { background: rgba(245,244,239,.92); }
+[data-testid="stMainBlockContainer"] { max-width: 1440px; padding-top: 2rem; padding-bottom: 4rem; }
+[data-testid="stSidebar"] { background: #eceee8; border-right: 1px solid var(--line); }
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--ink); }
+h1, h2, h3 { color: var(--ink) !important; letter-spacing: -.035em; }
+h1 { font-family: Georgia, 'Times New Roman', serif !important; font-weight: 600 !important; }
+h2, h3 { font-weight: 620 !important; }
+p, label, [data-testid="stCaptionContainer"] { color: var(--muted); }
+[data-testid="stMetric"] {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 9px; padding: 17px 19px; min-height: 112px;
+}
+[data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .78rem; letter-spacing: .045em; text-transform: uppercase; }
+[data-testid="stMetricValue"] { color: var(--ink) !important; font-family: Georgia, 'Times New Roman', serif; font-size: 1.8rem; }
+[data-testid="stMetricDelta"] { font-size: .78rem; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-color: var(--line); }
+hr { border-color: var(--line); }
+.stSelectbox > div > div, .stMultiSelect > div > div { background: var(--surface); border-color: #d9ddd3; border-radius: 7px; }
+[data-testid="stDataFrame"], [data-testid="stTable"] { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+[data-testid="stPlotlyChart"] { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 8px 0; }
+[data-testid="stChatMessage"] { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.stChatInput textarea { background: var(--surface); }
+.zippto-masthead {
+  background: #26352d; color: #f7f5ed; padding: 30px 34px 27px;
+  border-radius: 10px; margin: 0 0 22px; border-bottom: 4px solid #a66b4f;
+}
+.zippto-kicker { color: #c6d0c4; font-size: 10px; letter-spacing: .19em; text-transform: uppercase; margin-bottom: 13px; }
+.zippto-title { color: #fbfaf5; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(30px, 4vw, 46px); line-height: 1.04; letter-spacing: -.04em; }
+.zippto-subtitle { color: #d4dbd1; font-size: 14px; margin-top: 12px; max-width: 760px; line-height: 1.55; }
+.zippto-meta { color: #c6d0c4; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-top: 19px; }
+.zippto-section-note { color: var(--muted); font-size: 12px; margin-top: -8px; margin-bottom: 14px; }
+@media (max-width: 700px) {
+  [data-testid="stMainBlockContainer"] { padding: 1rem 1rem 3rem; }
+  .zippto-masthead { padding: 23px 20px; }
+  [data-testid="stMetric"] { padding: 12px; min-height: 96px; }
+  [data-testid="stMetricValue"] { font-size: 1.35rem; }
+}
+</style>
+<div class="zippto-masthead">
+  <div class="zippto-kicker">Zippto · Operations intelligence · 16-week review</div>
+  <div class="zippto-title">The Night Shift</div>
+  <div class="zippto-subtitle">A commercial review of late-night delivery performance, unit economics and customer behaviour. The objective: understand whether demand between midnight and 4 a.m. creates sustainable value.</div>
+  <div class="zippto-meta">Analysis window · Launch period onward &nbsp;&nbsp; / &nbsp;&nbsp; Night defined as 00:00–03:59 IST</div>
+</div>
+""", unsafe_allow_html=True)
+px.defaults.template = "plotly_white"
+px.defaults.color_discrete_sequence = ["#526b55", "#a65e43", "#788c9b", "#c49a58", "#74756b"]
 
 # Cloud deployment path: no customer-level or order-level records are published.
 if not DATA.exists():
@@ -31,7 +90,7 @@ if not DATA.exists():
 
     df = pd.read_csv(PUBLIC_ORDERS)
     df["is_night"] = df["is_night"].astype(str).str.lower().isin(["true", "1"])
-    st.sidebar.header("Explore the data")
+    st.sidebar.header("Review filters")
     cities = ["All"] + sorted(df["city"].dropna().unique().tolist())
     city = st.sidebar.selectbox("City", cities)
     hours = sorted(df["hour"].dropna().astype(int).unique().tolist())
@@ -90,7 +149,7 @@ if not DATA.exists():
                                title="Contribution per order by city"),
                         use_container_width=True)
 
-    st.subheader("Night vs day unit economics")
+    st.subheader("01 · Night vs day unit economics")
     period = v.assign(period=v["is_night"].map({True: "Night (00-03)", False: "Day (04-23)"}))
     build = period.groupby("period", as_index=False).agg(
         orders=("orders", "sum"), net_revenue=("net_revenue", "sum"),
@@ -109,7 +168,7 @@ if not DATA.exists():
                     use_container_width=True)
 
     if PUBLIC_STORES.exists():
-        st.subheader("Fixed night-store cost coverage")
+        st.subheader("02 · Fixed night-store cost coverage")
         sn = pd.read_csv(PUBLIC_STORES)
         if city != "All":
             sn = sn.loc[sn["city"].eq(city)]
@@ -121,7 +180,7 @@ if not DATA.exists():
         st.dataframe(sn_summary, use_container_width=True, hide_index=True)
         st.caption("Fixed costs for zero-order store-nights are shown separately; they are not allocated to orders.")
 
-    st.subheader("Aggregated drill-down")
+    st.subheader("03 · Aggregated drill-down")
     detail = v.groupby(["city", "hour", "week", "experiment_group", "is_night"],
                        as_index=False).agg(
         orders=("orders", "sum"), gmv=("gmv", "sum"), net_gmv=("net_gmv", "sum"),
@@ -134,7 +193,7 @@ if not DATA.exists():
     cohort_path = PUBLIC / "bonus_daytime_cohorts.csv"
     test_path = PUBLIC / "bonus_daytime_cohort_test.csv"
     st.divider()
-    st.header("Bonus: Do night users also order during the day?")
+    st.header("04 · Customer behaviour across dayparts")
     if cohort_path.exists():
         cohort = pd.read_csv(cohort_path)
         st.plotly_chart(px.bar(
@@ -156,7 +215,7 @@ if not DATA.exists():
 
     # BONUS 2: four-week demand forecast and model uncertainty.
     forecast_path = PUBLIC / "bonus_night_demand_forecast.csv"
-    st.header("Bonus: Four-week night demand forecast")
+    st.header("05 · Night demand outlook")
     if forecast_path.exists():
         fc = pd.read_csv(forecast_path)
         hist_fc = fc.loc[fc["record_type"].eq("actual")]
@@ -189,7 +248,7 @@ if not DATA.exists():
 
     # BONUS 3: deterministic, evidence-grounded Ask the Data chat. No external LLM/API.
     st.divider()
-    st.header("Bonus: Ask the data")
+    st.header("06 · Ask the data")
     st.caption("Ask a question about night demand, daytime behaviour, profitability, refunds, delivery, experiment results or the forecast. Answers use the published aggregate evidence.")
     if "zippto_chat" not in st.session_state:
         st.session_state.zippto_chat = []
@@ -354,7 +413,7 @@ if not store_nights.empty:
     st.dataframe(sn_summary, use_container_width=True, hide_index=True)
     st.caption("Zero-order store-night costs are shown separately because they cannot be allocated to an order.")
 
-st.subheader("Order-level drill-down")
+st.subheader("03 · Order-level drill-down")
 cols = ["order_id", "created_at_ist", "city", "hour", "gmv", "refund_gmv", "net_gmv",
         "discount", "delivery_fee", "rider_cost_per_order", "packaging_cost",
         "night_store_cost_allocated", "contribution_margin", "on_time", "experiment_group"]
