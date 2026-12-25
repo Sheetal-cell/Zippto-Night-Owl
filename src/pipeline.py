@@ -68,6 +68,16 @@ def run_pipeline():
     orders["created_at_ist"] = orders["created_at"].map(parse_created_at)
     orders["city_raw"] = orders["city"]
     orders["city"] = orders["city"].map(canonical_city)
+    city_rows_normalized = int(
+        orders["city_raw"].astype(str).str.strip().ne(orders["city"].astype(str)).sum()
+    )
+    audit.append({
+        "stage": "city_spellings_normalized",
+        "rows_before": int(len(orders)),
+        "rows_after": int(len(orders)),
+        "rows_affected": city_rows_normalized,
+        "action": "Trimmed and mapped known city aliases to canonical city names; see canonical city values in cleaned output",
+    })
     orders["status"] = orders["status"].astype(str).str.strip().str.upper()
     orders["is_test_bool"] = as_bool(orders["is_test"])
     orders["source_priority"] = orders["source_system"].astype(str).str.lower().map(
@@ -193,6 +203,9 @@ def run_pipeline():
     raw_test_distinct_ids = int(raw.loc[raw_test_mask, "order_id"].nunique())
     summary = [{
         "raw_rows": len(raw),
+        "city_rows_normalized": city_rows_normalized,
+        "distinct_raw_city_labels": int(raw["city"].astype(str).nunique()),
+        "canonical_cities": " | ".join(sorted(orders["city"].dropna().astype(str).unique())),
         "raw_test_rows": raw_test_rows,
         "distinct_raw_test_order_ids": raw_test_distinct_ids,
         "duplicate_raw_test_rows": raw_test_rows - raw_test_distinct_ids,
