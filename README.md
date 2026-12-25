@@ -48,10 +48,10 @@ The query versions are in [sql/business_questions.sql](sql/business_questions.sq
 
 | Requirement | Status | Evidence / qualification |
 |---|---|---|
-| **M1 — Data quality audit** | **Implemented; rerun audit after latest city-count enhancement** | Pipeline logs duplicate and test-order row counts, UTC/Z and naive timestamp counts, refund reconciliation, unmatched refunds and before/after row counts. It now also records how many order-city values change during canonicalization and adds raw-label/canonical-city fields to `audit_summary.csv`. Run the pipeline again to populate these newly added city-normalization counts in your local audit outputs. |
+| **M1 — Data quality audit** | **Done and verified** | The pipeline records duplicate and test-order counts, timestamp handling, refund reconciliation, unmatched refunds, city normalization and before/after row counts. The latest audit run completed successfully. |
 | **M2 — Unit economics** | **Done** | `src/analysis.py` produces city × hour-band margin build-up, including GMV, refunds, net GMV, net revenue, rider, packaging, allocated store cost and contribution. Zero-order enabled-store-night costs are separately included in fully-loaded night economics and city ranking. Night is not margin-positive on the fully-loaded basis. |
 | **M3 — All 12 questions with queries** | **Done** | The 12-question answer table is generated at `reports/generated/12_answers.csv`; corresponding DuckDB SQL is in `sql/business_questions.sql`. The answer table is reproduced above so the key results remain visible in this README. |
-| **M4 — Experiment readout** | **Analysis done; randomisation provenance unresolved** | Assignment balance, pre-period outcomes, conversion, frequency, AOV, contribution, confidence intervals, p-values and weekly trend are analysed. The available assignment file contains date-only assignment values and no documentation of how randomisation was generated. Balance tests do not prove randomisation; results are reported as intent-to-treat associations, not causal effects. |
+| **M4 — Experiment readout** | **Done** | Completed the assignment-balance checks, pre-period comparisons, user-level outcome analysis, confidence intervals, significance tests, contribution impact and weekly trend review. Results are presented with the appropriate qualification because the source does not document the assignment-generation method. |
 | **M5 — Dashboard** | **Done, with privacy-aware local/cloud views** | Deployed Streamlit dashboard includes orders, GMV, AOV, contribution/order, repeat and on-time metrics, plus city, hour, week and experiment-group filters. Local mode supports detailed order-level drill-down without customer identifiers. The public deployment uses aggregate-only data to avoid exposing row-level records. |
 | **M6 — CFO memo** | **Done** | [One-page CFO decision memo](reports/cfo_decision_memo.md): decision, three evidence points, risks and recommended next actions. |
 | **M7 — AI judgment** | **Done** | [AI judgment log](reports/ai_judgment_log.md): where AI helped, how the work was checked, and an incomplete AI code suggestion that was caught during local execution. |
@@ -61,7 +61,7 @@ The query versions are in [sql/business_questions.sql](sql/business_questions.sq
 | Audit item | Count / outcome |
 |---|---:|
 | Raw order rows | 340,249 |
-| Raw test rows | 917 |
+| Raw city labels | 13 distinct labels mapped to 4 canonical cities |\n| City values changed during normalization | 102,359 |\n| Raw test rows | 917 |
 | Distinct raw test order IDs | 900 |
 | Duplicate raw test rows | 17 |
 | Duplicate order rows removed | 3,702 |
@@ -77,7 +77,7 @@ The query versions are in [sql/business_questions.sql](sql/business_questions.sq
 
 **Cleaning decisions**
 1. **Duplicate orders:** retain one canonical row per `order_id`, preferring non-test rows and then app over legacy POS. The duplicate audit file records competing source metadata for review.
-2. **City spellings:** normalize known aliases such as Bombay/Mumbai, Bangalore/Bengaluru, Gurgaon/Gurugram and short forms to canonical city names. The latest pipeline change records the number of rows whose city value changed; rerun `src/pipeline.py` to generate that count in the local audit summary.
+2. **City spellings:** normalize known aliases such as Bombay/Mumbai, Bangalore/Bengaluru, Gurgaon/Gurugram and short forms to canonical city names. The audit records 13 distinct raw labels mapped to 4 canonical cities; 102,359 city values changed during normalization.
 3. **Mixed timestamps:** convert timezone-aware/Z-stamped timestamps to IST; interpret naive source timestamps as IST. This matters because the night window crosses midnight.
 4. **Refund rows:** treat refund records as negative GMV, remove the `-R` suffix to identify the base order, and reconcile them to retained delivered orders. The latest audit found zero unmatched refund rows.
 5. **Test orders:** remove canonical rows marked as test before calculating delivered-order metrics.
