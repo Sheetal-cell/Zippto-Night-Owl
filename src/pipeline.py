@@ -69,7 +69,7 @@ def run_pipeline():
     orders["city_raw"] = orders["city"]
     orders["city"] = orders["city"].map(canonical_city)
     city_rows_normalized = int(
-        orders["city_raw"].astype(str).str.strip().ne(orders["city"].astype(str)).sum()
+        orders["city_raw"].astype(str).ne(orders["city"].astype(str)).sum()
     )
     audit.append({
         "stage": "city_spellings_normalized",
