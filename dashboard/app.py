@@ -120,8 +120,6 @@ px.defaults.color_discrete_sequence = chart_colors
 px.defaults.paper_bgcolor = palette["surface"]
 px.defaults.plot_bgcolor = palette["surface"]
 px.defaults.font = {"color": palette["ink"], "family": "Arial, sans-serif"}
-px.defaults.xaxes = {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]}
-px.defaults.yaxes = {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]}
 
 # Cloud deployment path: no customer-level or order-level records are published.
 if not DATA.exists():
