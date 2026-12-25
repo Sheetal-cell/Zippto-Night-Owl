@@ -191,14 +191,14 @@ if not DATA.exists():
         hourly = v.groupby("hour", as_index=False)["orders"].sum()
         st.plotly_chart(px.bar(hourly, x="hour", y="orders",
                                title="Delivered orders by hour (IST)"),
-                        use_container_width=True)
+                        width="stretch")
     with right:
         city_margin = v.groupby("city", as_index=False).agg(
             contribution=("contribution", "sum"), orders=("orders", "sum"))
         city_margin["contribution_per_order"] = city_margin["contribution"] / city_margin["orders"]
         st.plotly_chart(px.bar(city_margin, x="city", y="contribution_per_order",
                                title="Contribution per order by city"),
-                        use_container_width=True)
+                        width="stretch")
 
     st.subheader("01 · Night vs day unit economics")
     period = v.assign(period=v["is_night"].map({True: "Night (00-03)", False: "Day (04-23)"}))
@@ -208,7 +208,7 @@ if not DATA.exists():
         allocated_store_cost=("allocated_store_cost", "sum"),
         contribution=("contribution", "sum"))
     build["contribution_per_order"] = build["contribution"] / build["orders"].replace(0, pd.NA)
-    st.dataframe(build, use_container_width=True, hide_index=True)
+    st.dataframe(build, width="stretch", hide_index=True)
 
     trend = period.groupby(["week", "period"], as_index=False).agg(
         contribution=("contribution", "sum"), orders=("orders", "sum"))
@@ -216,7 +216,7 @@ if not DATA.exists():
     st.plotly_chart(px.line(trend, x="week", y="contribution_per_order",
                             color="period", markers=True,
                             title="Weekly contribution per order: night vs day"),
-                    use_container_width=True)
+                    width="stretch")
 
     if PUBLIC_STORES.exists():
         st.subheader("02 · Fixed night-store cost coverage")
@@ -228,7 +228,7 @@ if not DATA.exists():
             enabled_store_nights=("enabled_store_nights", "sum"),
             zero_order_store_nights=("zero_order_store_nights", "sum"),
             total_fixed_cost=("fixed_store_cost", "sum"))
-        st.dataframe(sn_summary, use_container_width=True, hide_index=True)
+        st.dataframe(sn_summary, width="stretch", hide_index=True)
         st.caption("Fixed costs for zero-order store-nights are shown separately; they are not allocated to orders.")
 
     st.subheader("03 · Aggregated drill-down")
@@ -237,7 +237,7 @@ if not DATA.exists():
         orders=("orders", "sum"), gmv=("gmv", "sum"), net_gmv=("net_gmv", "sum"),
         contribution=("contribution", "sum"), refund_gmv=("refund_gmv", "sum"))
     detail["contribution_per_order"] = detail["contribution"] / detail["orders"].replace(0, pd.NA)
-    st.dataframe(detail, use_container_width=True, hide_index=True)
+    st.dataframe(detail, width="stretch", hide_index=True)
     st.caption("Drill-down is aggregated. Individual orders and customer identifiers are not exposed.")
 
     # BONUS 1: daytime behaviour of customers who also order at night.
@@ -251,8 +251,8 @@ if not DATA.exists():
             cohort, x="cohort", y="day_orders_per_customer",
             title="Daytime orders per customer: night users vs day-only users",
             labels={"day_orders_per_customer": "Day orders per customer", "cohort": "Customer cohort"}
-        ), use_container_width=True)
-        st.dataframe(cohort, use_container_width=True, hide_index=True)
+        ), width="stretch")
+        st.dataframe(cohort, width="stretch", hide_index=True)
         if test_path.exists():
             test = pd.read_csv(test_path).iloc[0]
             st.caption(
@@ -286,9 +286,9 @@ if not DATA.exists():
             mode="lines", line={"width": 0}, fill="tonexty",
             fillcolor="rgba(100, 149, 237, 0.18)", name="95% prediction interval"
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.dataframe(future_fc[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]],
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
         st.caption(
             "Baseline forecast: linear trend fitted to weekly post-launch night orders. "
             "Intervals are model-based 95% prediction intervals; short history, promotions, "
@@ -433,11 +433,11 @@ st.divider()
 left, right = st.columns(2)
 with left:
     hourly = v.groupby("hour", as_index=False).agg(orders=("order_id", "nunique"))
-    st.plotly_chart(px.bar(hourly, x="hour", y="orders", title="Delivered orders by hour (IST)"), use_container_width=True)
+    st.plotly_chart(px.bar(hourly, x="hour", y="orders", title="Delivered orders by hour (IST)"), width="stretch")
 with right:
     city_margin = v.groupby("city", as_index=False).agg(
         contribution_per_order=("contribution_margin", "mean"), orders=("order_id", "nunique"))
-    st.plotly_chart(px.bar(city_margin, x="city", y="contribution_per_order", title="Contribution per order by city"), use_container_width=True)
+    st.plotly_chart(px.bar(city_margin, x="city", y="contribution_per_order", title="Contribution per order by city"), width="stretch")
 
 st.subheader("Night vs day unit economics")
 period = v.assign(period=v["is_night"].map({True: "Night (00-03)", False: "Day (04-23)"}))
@@ -446,11 +446,11 @@ build = period.groupby("period", as_index=False).agg(
     rider_cost=("rider_cost_per_order", "sum"), packaging_cost=("packaging_cost", "sum"),
     allocated_store_cost=("night_store_cost_allocated", "sum"), contribution=("contribution_margin", "sum"))
 build["contribution_per_order"] = build["contribution"] / build["orders"].replace(0, pd.NA)
-st.dataframe(build, use_container_width=True, hide_index=True)
+st.dataframe(build, width="stretch", hide_index=True)
 trend = period.groupby(["week", "period"], as_index=False).agg(
     contribution_per_order=("contribution_margin", "mean"), orders=("order_id", "nunique"))
 st.plotly_chart(px.line(trend, x="week", y="contribution_per_order", color="period", markers=True,
-                        title="Weekly contribution per order: night vs day"), use_container_width=True)
+                        title="Weekly contribution per order: night vs day"), width="stretch")
 
 if not store_nights.empty:
     st.subheader("Fixed night-store cost coverage")
@@ -461,12 +461,12 @@ if not store_nights.empty:
         enabled_store_nights=("store_id", "size"),
         zero_order_store_nights=("zero_order_night", "sum"),
         total_fixed_cost=("fixed_store_cost", "sum"))
-    st.dataframe(sn_summary, use_container_width=True, hide_index=True)
+    st.dataframe(sn_summary, width="stretch", hide_index=True)
     st.caption("Zero-order store-night costs are shown separately because they cannot be allocated to an order.")
 
 st.subheader("03 · Order-level drill-down")
 cols = ["order_id", "created_at_ist", "city", "hour", "gmv", "refund_gmv", "net_gmv",
         "discount", "delivery_fee", "rider_cost_per_order", "packaging_cost",
         "night_store_cost_allocated", "contribution_margin", "on_time", "experiment_group"]
-st.dataframe(v[cols].head(500), use_container_width=True, hide_index=True)
+st.dataframe(v[cols].head(500), width="stretch", hide_index=True)
 st.caption("Local analyst view only. Customer identifiers are intentionally excluded.")
