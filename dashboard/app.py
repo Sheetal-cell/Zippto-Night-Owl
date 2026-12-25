@@ -16,66 +16,112 @@ PUBLIC_REPEAT = PUBLIC / "night_repeat_summary.csv"
 
 st.set_page_config(page_title="Zippto Night Owl | Operations Review", page_icon="🌙", layout="wide")
 
-# A restrained editorial dashboard theme: warm paper, ink, olive and muted rust.
+# Two coordinated palettes: warm editorial light and deep midnight dark.
+st.sidebar.markdown("### Display")
+appearance = st.sidebar.radio(
+    "Colour mode",
+    ["Light", "Dark"],
+    horizontal=True,
+    key="zippto_appearance",
+    label_visibility="collapsed",
+)
+if appearance == "Dark":
+    palette = {
+        "page": "#111a1b", "surface": "#1b2929", "sidebar": "#172323",
+        "ink": "#edf1e9", "muted": "#aab9b0", "line": "#304342",
+        "accent": "#a8c5a2", "accent2": "#e0a17e", "mast": "#203b38",
+        "mast_text": "#f4f2e9", "grid": "#344746",
+        "plot": "#1b2929", "paper": "#111a1b",
+    }
+    chart_template = "plotly_dark"
+    chart_colors = ["#a8c5a2", "#e0a17e", "#8eb8c4", "#d7c18b", "#c3a6c9"]
+else:
+    palette = {
+        "page": "#f4f2eb", "surface": "#fffdf8", "sidebar": "#e9eee7",
+        "ink": "#26352d", "muted": "#69766d", "line": "#dfe4da",
+        "accent": "#526f58", "accent2": "#b36e50", "mast": "#263b32",
+        "mast_text": "#fbf8ef", "grid": "#e5e8df",
+        "plot": "#fffdf8", "paper": "#f4f2eb",
+    }
+    chart_template = "plotly_white"
+    chart_colors = ["#526f58", "#b36e50", "#668c9b", "#c09a55", "#82778e"]
+
 st.markdown("""
 <style>
-:root {
-  --paper: #f5f4ef;
-  --surface: #fffefa;
-  --ink: #202923;
-  --muted: #68736b;
-  --line: #e4e5dc;
-  --olive: #526b55;
-  --rust: #a65e43;
-}
-.stApp { background: var(--paper); color: var(--ink); }
-[data-testid="stHeader"] { background: rgba(245,244,239,.92); }
-[data-testid="stMainBlockContainer"] { max-width: 1440px; padding-top: 2rem; padding-bottom: 4rem; }
-[data-testid="stSidebar"] { background: #eceee8; border-right: 1px solid var(--line); }
-[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--ink); }
-h1, h2, h3 { color: var(--ink) !important; letter-spacing: -.035em; }
-h1 { font-family: Georgia, 'Times New Roman', serif !important; font-weight: 600 !important; }
-h2, h3 { font-weight: 620 !important; }
-p, label, [data-testid="stCaptionContainer"] { color: var(--muted); }
-[data-testid="stMetric"] {
+:root {{
+  color-scheme: {scheme};
+  --page: {page}; --surface: {surface}; --sidebar: {sidebar};
+  --ink: {ink}; --muted: {muted}; --line: {line};
+  --accent: {accent}; --accent2: {accent2};
+}}
+.stApp {{ background: var(--page); color: var(--ink); }}
+[data-testid="stHeader"] {{ background: {page}; }}
+[data-testid="stMainBlockContainer"] {{ max-width: 1460px; padding-top: 1.7rem; padding-bottom: 4rem; }}
+[data-testid="stSidebar"] {{ background: var(--sidebar); border-right: 1px solid var(--line); }}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{ color: var(--ink); }}
+h1, h2, h3 {{ color: var(--ink) !important; letter-spacing: -.035em; }}
+h1 {{ font-family: Georgia, 'Times New Roman', serif !important; font-weight: 600 !important; }}
+h2, h3 {{ font-weight: 620 !important; }}
+p, label, [data-testid="stCaptionContainer"] {{ color: var(--muted); }}
+[data-testid="stMetric"] {{
   background: var(--surface); border: 1px solid var(--line);
-  border-radius: 9px; padding: 17px 19px; min-height: 112px;
-}
-[data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .78rem; letter-spacing: .045em; text-transform: uppercase; }
-[data-testid="stMetricValue"] { color: var(--ink) !important; font-family: Georgia, 'Times New Roman', serif; font-size: 1.8rem; }
-[data-testid="stMetricDelta"] { font-size: .78rem; }
-div[data-testid="stVerticalBlockBorderWrapper"] { border-color: var(--line); }
-hr { border-color: var(--line); }
-.stSelectbox > div > div, .stMultiSelect > div > div { background: var(--surface); border-color: #d9ddd3; border-radius: 7px; }
-[data-testid="stDataFrame"], [data-testid="stTable"] { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-[data-testid="stPlotlyChart"] { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 8px 0; }
-[data-testid="stChatMessage"] { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
-.stChatInput textarea { background: var(--surface); }
-.zippto-masthead {
-  background: #26352d; color: #f7f5ed; padding: 30px 34px 27px;
-  border-radius: 10px; margin: 0 0 22px; border-bottom: 4px solid #a66b4f;
-}
-.zippto-kicker { color: #c6d0c4; font-size: 10px; letter-spacing: .19em; text-transform: uppercase; margin-bottom: 13px; }
-.zippto-title { color: #fbfaf5; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(30px, 4vw, 46px); line-height: 1.04; letter-spacing: -.04em; }
-.zippto-subtitle { color: #d4dbd1; font-size: 14px; margin-top: 12px; max-width: 760px; line-height: 1.55; }
-.zippto-meta { color: #c6d0c4; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-top: 19px; }
-.zippto-section-note { color: var(--muted); font-size: 12px; margin-top: -8px; margin-bottom: 14px; }
-@media (max-width: 700px) {
-  [data-testid="stMainBlockContainer"] { padding: 1rem 1rem 3rem; }
-  .zippto-masthead { padding: 23px 20px; }
-  [data-testid="stMetric"] { padding: 12px; min-height: 96px; }
-  [data-testid="stMetricValue"] { font-size: 1.35rem; }
-}
+  border-radius: 11px; padding: 17px 19px; min-height: 108px;
+  box-shadow: 0 2px 9px rgba(20,35,28,.035);
+}}
+[data-testid="stMetricLabel"] {{ color: var(--muted) !important; font-size: .74rem; letter-spacing: .075em; text-transform: uppercase; }}
+[data-testid="stMetricValue"] {{ color: var(--ink) !important; font-family: Georgia, 'Times New Roman', serif; font-size: 1.85rem; }}
+[data-testid="stMetricDelta"] {{ font-size: .78rem; }}
+div[data-testid="stVerticalBlockBorderWrapper"] {{ border-color: var(--line); }}
+hr {{ border-color: var(--line); }}
+.stSelectbox > div > div, .stMultiSelect > div > div {{ background: var(--surface); border-color: var(--line); border-radius: 8px; }}
+[data-testid="stDataFrame"], [data-testid="stTable"] {{ border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }}
+[data-testid="stPlotlyChart"] {{ background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 8px 8px 0; }}
+[data-testid="stChatMessage"] {{ border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }}
+.stChatInput textarea {{ background: var(--surface); color: var(--ink); }}
+.zippto-masthead {{
+  background: linear-gradient(118deg, {mast} 0%, {mast2} 100%);
+  color: {mast_text}; padding: 32px 36px 29px; border-radius: 12px;
+  margin: 0 0 22px; border: 1px solid {mast_border};
+  border-bottom: 4px solid var(--accent2);
+  box-shadow: 0 8px 24px rgba(12,28,22,.10);
+}}
+.zippto-kicker {{ color: {kicker}; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 14px; }}
+.zippto-title {{ color: {mast_text}; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(32px, 4vw, 48px); line-height: 1.02; letter-spacing: -.045em; }}
+.zippto-subtitle {{ color: {subtext}; font-size: 14px; margin-top: 13px; max-width: 790px; line-height: 1.6; }}
+.zippto-meta {{ color: {kicker}; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-top: 20px; }}
+.zippto-section-note {{ color: var(--muted); font-size: 12px; margin-top: -8px; margin-bottom: 14px; }}
+[data-testid="stRadio"] label {{ color: var(--ink); }}
+@media (max-width: 700px) {{
+  [data-testid="stMainBlockContainer"] {{ padding: 1rem 1rem 3rem; }}
+  .zippto-masthead {{ padding: 23px 20px; }}
+  [data-testid="stMetric"] {{ padding: 12px; min-height: 94px; }}
+  [data-testid="stMetricValue"] {{ font-size: 1.35rem; }}
+}}
 </style>
 <div class="zippto-masthead">
-  <div class="zippto-kicker">Zippto · Operations intelligence · 16-week review</div>
+  <div class="zippto-kicker">ZIPPTO &nbsp; / &nbsp; OPERATIONS INTELLIGENCE &nbsp; / &nbsp; 16-WEEK REVIEW</div>
   <div class="zippto-title">The Night Shift</div>
-  <div class="zippto-subtitle">A commercial review of late-night delivery performance, unit economics and customer behaviour. The objective: understand whether demand between midnight and 4 a.m. creates sustainable value.</div>
-  <div class="zippto-meta">Analysis window · Launch period onward &nbsp;&nbsp; / &nbsp;&nbsp; Night defined as 00:00–03:59 IST</div>
+  <div class="zippto-subtitle">A commercial review of late-night delivery performance, unit economics and customer behaviour. Does demand between midnight and 4 a.m. create sustainable value?</div>
+  <div class="zippto-meta">Launch-period analysis &nbsp; · &nbsp; Night defined as 00:00–03:59 IST</div>
 </div>
-""", unsafe_allow_html=True)
-px.defaults.template = "plotly_white"
-px.defaults.color_discrete_sequence = ["#526b55", "#a65e43", "#788c9b", "#c49a58", "#74756b"]
+""".format(
+    scheme="dark" if appearance == "Dark" else "light",
+    page=palette["page"], surface=palette["surface"], sidebar=palette["sidebar"],
+    ink=palette["ink"], muted=palette["muted"], line=palette["line"],
+    accent=palette["accent"], accent2=palette["accent2"],
+    mast=palette["mast"], mast2=("#294b49" if appearance == "Dark" else "#405a48"),
+    mast_border=("#45615d" if appearance == "Dark" else "#526b55"),
+    mast_text=("#f4f2e9" if appearance == "Dark" else "#fbf8ef"),
+    kicker=("#b9d0c2" if appearance == "Dark" else "#cbd6c8"),
+    subtext=("#d0ddd5" if appearance == "Dark" else "#e0e7dc"),
+), unsafe_allow_html=True)
+px.defaults.template = chart_template
+px.defaults.color_discrete_sequence = chart_colors
+px.defaults.paper_bgcolor = palette["surface"]
+px.defaults.plot_bgcolor = palette["surface"]
+px.defaults.font = {"color": palette["ink"], "family": "Arial, sans-serif"}
+px.defaults.xaxes = {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]}
+px.defaults.yaxes = {"gridcolor": palette["grid"], "zerolinecolor": palette["grid"]}
 
 # Cloud deployment path: no customer-level or order-level records are published.
 if not DATA.exists():
