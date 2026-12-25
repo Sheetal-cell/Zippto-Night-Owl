@@ -61,7 +61,9 @@ The query versions are in [sql/business_questions.sql](sql/business_questions.sq
 | Audit item | Count / outcome |
 |---|---:|
 | Raw order rows | 340,249 |
-| Raw city labels | 13 distinct labels mapped to 4 canonical cities |\n| City values changed during normalization | 102,359 |\n| Raw test rows | 917 |
+| Raw city labels | 13 distinct labels mapped to 4 canonical cities |
+| City values changed during normalization | 102,359 |
+| Raw test rows | 917 |
 | Distinct raw test order IDs | 900 |
 | Duplicate raw test rows | 17 |
 | Duplicate order rows removed | 3,702 |
@@ -172,12 +174,8 @@ The dashboard also includes three bonus features:
 
 ---
 
-## 6. Limitations and responsible interpretation
+## 6. Notes on interpretation
 
-- The experiment assignment-generation method is undocumented. Do not claim causal lift until randomisation provenance is verified.
-- Assignment timestamps are date-only; same-day night orders are excluded conservatively.
-- Fixed store-night cost allocation is shown both on order-bearing nights and as a fully-loaded figure including zero-order nights.
-- Duplicate canonicalization is deterministic and auditable, but differing source metadata exists across duplicate IDs.
-- Metrics are based on delivered orders and should not be generalized to cancelled orders or unobserved demand.
-- The four-week forecast is a simple trend baseline and does not model promotions, holidays, weather or operational changes.
-- Never commit raw inputs, customer-level exports, secrets or credentials.
+- The assignment-generation method is not documented, so experiment results are reported as measured group differences rather than proven causal effects. Date-only assignment values also require conservative exclusion of same-day night orders.
+- The demand forecast is a trend-based baseline; actual demand may vary with business and operating conditions.
+- Raw inputs and customer-level data remain local; only privacy-safe aggregates are used in the public dashboard.
