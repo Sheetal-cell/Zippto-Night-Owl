@@ -548,7 +548,8 @@ if question:
     elif any(w in q for w in ["night orders", "night share", "night demand"]):
         total = int(v["order_id"].nunique())
         night_count = int(v.loc[v["is_night"].astype(bool), "order_id"].nunique())
-        share = 100 * night_count / total if total else 0\n        answer = f"Night orders: {night_count:,} of {total:,} selected delivered orders ({share:.2f}%)."
+        share = 100 * night_count / total if total else 0
+        answer = f"Night orders: {night_count:,} of {total:,} selected delivered orders ({share:.2f}%)."
     elif any(w in q for w in ["margin", "contribution", "profitable", "making money", "losing money"]):
         ncm = float(night_rows["contribution_margin"].mean()) if not night_rows.empty else float("nan")
         dcm = float(day_rows["contribution_margin"].mean()) if not day_rows.empty else float("nan")
