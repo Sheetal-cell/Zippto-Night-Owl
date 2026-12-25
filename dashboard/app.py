@@ -16,35 +16,17 @@ PUBLIC_REPEAT = PUBLIC / "night_repeat_summary.csv"
 
 st.set_page_config(page_title="Zippto Night Owl | Operations Review", page_icon="🌙", layout="wide")
 
-# Two coordinated palettes: warm editorial light and deep midnight dark.
-st.sidebar.markdown("### Display")
-appearance = st.sidebar.radio(
-    "Colour mode",
-    ["Light", "Dark"],
-    horizontal=True,
-    key="zippto_appearance",
-    label_visibility="collapsed",
-)
-if appearance == "Dark":
-    palette = {
-        "page": "#111a1b", "surface": "#1b2929", "sidebar": "#172323",
-        "ink": "#edf1e9", "muted": "#aab9b0", "line": "#304342",
-        "accent": "#a8c5a2", "accent2": "#e0a17e", "mast": "#203b38",
-        "mast_text": "#f4f2e9", "grid": "#344746",
-        "plot": "#1b2929", "paper": "#111a1b",
-    }
-    chart_template = "plotly_dark"
-    chart_colors = ["#a8c5a2", "#e0a17e", "#8eb8c4", "#d7c18b", "#c3a6c9"]
-else:
-    palette = {
-        "page": "#f4f2eb", "surface": "#fffdf8", "sidebar": "#e9eee7",
-        "ink": "#26352d", "muted": "#69766d", "line": "#dfe4da",
-        "accent": "#526f58", "accent2": "#b36e50", "mast": "#263b32",
-        "mast_text": "#fbf8ef", "grid": "#e5e8df",
-        "plot": "#fffdf8", "paper": "#f4f2eb",
-    }
-    chart_template = "plotly_white"
-    chart_colors = ["#526f58", "#b36e50", "#668c9b", "#c09a55", "#82778e"]
+# Single midnight palette: restrained teal, mineral green and warm copper.
+appearance = "Dark"
+palette = {
+    "page": "#0d1719", "surface": "#172629", "sidebar": "#122124",
+    "ink": "#edf3ef", "muted": "#a2b5b1", "line": "#2b4142",
+    "accent": "#9ac6b0", "accent2": "#d99a73", "mast": "#173b3b",
+    "mast_text": "#f2f5ee", "grid": "#304849",
+    "plot": "#172629", "paper": "#0d1719",
+}
+chart_template = "plotly_dark"
+chart_colors = ["#9ac6b0", "#d99a73", "#83b7c2", "#d7c58d", "#b6a4ce"]
 
 st.markdown("""
 <style>
@@ -105,15 +87,15 @@ hr {{ border-color: var(--line); }}
   <div class="zippto-meta">Launch-period analysis &nbsp; · &nbsp; Night defined as 00:00–03:59 IST</div>
 </div>
 """.format(
-    scheme="dark" if appearance == "Dark" else "light",
+    scheme="dark",
     page=palette["page"], surface=palette["surface"], sidebar=palette["sidebar"],
     ink=palette["ink"], muted=palette["muted"], line=palette["line"],
     accent=palette["accent"], accent2=palette["accent2"],
-    mast=palette["mast"], mast2=("#294b49" if appearance == "Dark" else "#405a48"),
-    mast_border=("#45615d" if appearance == "Dark" else "#526b55"),
-    mast_text=("#f4f2e9" if appearance == "Dark" else "#fbf8ef"),
-    kicker=("#b9d0c2" if appearance == "Dark" else "#cbd6c8"),
-    subtext=("#d0ddd5" if appearance == "Dark" else "#e0e7dc"),
+    mast=palette["mast"], mast2="#24504c",
+    mast_border="#41615a",
+    mast_text="#f2f5ee",
+    kicker="#b9d0c2",
+    subtext="#d0ddd5",
 ), unsafe_allow_html=True)
 # Put palette styling in a Plotly layout template. PxDefaults only accepts
 # Plotly Express options; layout properties belong inside the template.
@@ -239,6 +221,115 @@ if not DATA.exists():
     detail["contribution_per_order"] = detail["contribution"] / detail["orders"].replace(0, pd.NA)
     st.dataframe(detail, width="stretch", hide_index=True)
     st.caption("Drill-down is aggregated. Individual orders and customer identifiers are not exposed.")
+st.caption("Local analyst view: detailed order-level analysis is enabled. Customer identifiers remain excluded from the visible tables.")
+
+# Local bonus analyses use the detailed processed dataset and locally generated outputs.
+generated = ROOT / "reports" / "generated"
+cohort_path = generated / "bonus_daytime_cohorts.csv"
+test_path = generated / "bonus_daytime_cohort_test.csv"
+forecast_path = generated / "bonus_night_demand_forecast.csv"
+
+st.divider()
+st.header("04 · Customer behaviour across dayparts")
+if cohort_path.exists():
+    cohort = pd.read_csv(cohort_path)
+    st.plotly_chart(px.bar(
+        cohort, x="cohort", y="day_orders_per_customer",
+        title="Daytime orders per customer · night users vs day-only users",
+        labels={"day_orders_per_customer": "Day orders per customer", "cohort": "Customer cohort"},
+    ), width="stretch")
+    st.dataframe(cohort, width="stretch", hide_index=True)
+    if test_path.exists():
+        test = pd.read_csv(test_path).iloc[0]
+        st.caption(
+            f"Welch test: difference {test['absolute_difference_orders_per_customer']:+.3f} "
+            f"daytime orders/customer; p = {test['p_value']:.4g}. "
+            "Descriptive cohort comparison, not a causal effect."
+        )
+else:
+    st.info("Generate the local bonus outputs with: python src/bonus_analysis.py")
+
+st.header("05 · Night demand outlook")
+if forecast_path.exists():
+    fc = pd.read_csv(forecast_path)
+    hist_fc = fc.loc[fc["record_type"].eq("actual")]
+    future_fc = fc.loc[fc["record_type"].eq("forecast")]
+    fig = px.line(
+        fc, x="period_start", y=["actual_night_orders", "forecast_night_orders"],
+        markers=True, title="Weekly night orders · history and four-week outlook",
+        labels={"period_start": "Week starting", "value": "Night delivered orders", "variable": "Series"},
+    )
+    fig.add_scatter(x=future_fc["period_start"], y=future_fc["upper_95"],
+                    mode="lines", line={"width": 0}, showlegend=False, name="Upper 95%")
+    fig.add_scatter(x=future_fc["period_start"], y=future_fc["lower_95"],
+                    mode="lines", line={"width": 0}, fill="tonexty",
+                    fillcolor="rgba(131,183,194,0.16)", name="95% prediction interval")
+    st.plotly_chart(fig, width="stretch")
+    st.dataframe(future_fc[["week", "period_start", "forecast_night_orders", "lower_95", "upper_95"]],
+                 width="stretch", hide_index=True)
+    st.caption("Linear-trend baseline with model-based 95% prediction intervals; not a guaranteed forecast.")
+else:
+    st.info("Generate the local bonus outputs with: python src/bonus_analysis.py")
+
+st.divider()
+st.header("06 · Ask the data")
+st.caption("Ask about demand, unit economics, cities, refunds, delivery performance, customer cohorts or the forecast. Answers are computed from the local analysis data.")
+if "zippto_local_chat" not in st.session_state:
+    st.session_state.zippto_local_chat = []
+for message in st.session_state.zippto_local_chat:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+question = st.chat_input("Ask a question about the night shift…", key="zippto_local_chat_input")
+if question:
+    q = question.lower()
+    night_rows = df.loc[df["is_night"].astype(bool)]
+    day_rows = df.loc[~df["is_night"].astype(bool)]
+    answer = None
+    if any(w in q for w in ["forecast", "next 4", "next four", "future demand"]):
+        if forecast_path.exists():
+            ff = pd.read_csv(forecast_path)
+            ff = ff.loc[ff["record_type"].eq("forecast")]
+            answer = "Four-week night demand outlook:\n\n" + ff[["week","period_start","forecast_night_orders","lower_95","upper_95"]].round(0).to_string(index=False)
+            answer += "\n\nTrend-based projection, not a guarantee."
+        else:
+            answer = "Forecast file not found. Run python src/bonus_analysis.py."
+    elif any(w in q for w in ["daytime", "during the day", "night users", "day orders"]):
+        if cohort_path.exists():
+            cx = pd.read_csv(cohort_path)
+            answer = "Daytime behaviour by cohort:\n\n" + cx[["cohort","customers","day_ordering_rate_pct","day_orders_per_customer","day_aov_inr"]].round(2).to_string(index=False)
+            answer += "\n\nThis is an observational cohort comparison, not a causal effect."
+        else:
+            answer = "Cohort file not found. Run python src/bonus_analysis.py."
+    elif any(w in q for w in ["worst city", "which city", "city loss", "city profitability"]):
+        cm = night_rows.groupby("city", as_index=False).agg(
+            orders=("order_id","nunique"), contribution=("contribution_margin","sum"))
+        cm["contribution_per_order"] = cm["contribution"] / cm["orders"].replace(0, pd.NA)
+        cm = cm.sort_values("contribution_per_order")
+        answer = "Night contribution by city, lowest first:\n\n" + cm.round(2).to_string(index=False)
+        if not cm.empty:
+            answer += f"\n\nLowest contribution per night order: {cm.iloc[0]['city']} at ₹{cm.iloc[0]['contribution_per_order']:.2f}."
+    elif "refund" in q:
+        rate = -float(v["refund_gmv"].sum()) / float(v["gmv"].sum()) * 100 if float(v["gmv"].sum()) else 0
+        answer = f"Refund GMV rate for the current filters: {rate:.2f}%."
+    elif any(w in q for w in ["on time", "ontime", "late delivery"]):
+        rate = 100 * float(v["on_time"].mean()) if v["on_time"].notna().any() else float("nan")
+        answer = f"On-time delivery for the current filters: {rate:.2f}%."
+    elif any(w in q for w in ["night orders", "night share", "night demand"]):
+        total = int(v["order_id"].nunique())
+        night_count = int(v.loc[v["is_night"].astype(bool), "order_id"].nunique())
+        answer = f"Night orders: {night_count:,} of {total:,} selected delivered orders ({100*night_count/total:.2f}% if total else 0)."
+    elif any(w in q for w in ["margin", "contribution", "profitable", "making money", "losing money"]):
+        ncm = float(night_rows["contribution_margin"].mean()) if not night_rows.empty else float("nan")
+        dcm = float(day_rows["contribution_margin"].mean()) if not day_rows.empty else float("nan")
+        answer = f"Contribution per order: night ₹{ncm:.2f}; day ₹{dcm:.2f}. This local order-level view excludes zero-order store-night fixed costs from per-order allocation."
+    else:
+        answer = "Try asking about night demand, contribution, city profitability, refunds, on-time delivery, daytime behaviour or the four-week forecast."
+    st.session_state.zippto_local_chat.extend([
+        {"role":"user","content":question},
+        {"role":"assistant","content":answer},
+    ])
+    st.rerun()
+
 
     # BONUS 1: daytime behaviour of customers who also order at night.
     cohort_path = PUBLIC / "bonus_daytime_cohorts.csv"
